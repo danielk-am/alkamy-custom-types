@@ -26,14 +26,14 @@ $alkamy_custom_types_registry = $wpdb->prefix . 'alkamy_types_tables';
 // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 $alkamy_custom_types_exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $alkamy_custom_types_registry ) );
 if ( $alkamy_custom_types_exists === $alkamy_custom_types_registry ) {
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-	$alkamy_custom_types_entity_tables = $wpdb->get_col( "SELECT table_name FROM {$alkamy_custom_types_registry}" );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+	$alkamy_custom_types_entity_tables = $wpdb->get_col( $wpdb->prepare( 'SELECT table_name FROM %i', $alkamy_custom_types_registry ) );
 	if ( is_array( $alkamy_custom_types_entity_tables ) ) {
 		foreach ( $alkamy_custom_types_entity_tables as $alkamy_custom_types_entity_table ) {
 			$alkamy_custom_types_clean = preg_replace( '/[^a-zA-Z0-9_]/', '', (string) $alkamy_custom_types_entity_table );
 			if ( '' !== $alkamy_custom_types_clean && 0 === strpos( $alkamy_custom_types_clean, $wpdb->prefix . 'alkamy_entity_' ) ) {
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-				$wpdb->query( "DROP TABLE IF EXISTS `{$alkamy_custom_types_clean}`" );
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange
+				$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $alkamy_custom_types_clean ) );
 			}
 		}
 	}
@@ -53,8 +53,8 @@ $alkamy_custom_types_tables = array(
 
 foreach ( $alkamy_custom_types_tables as $alkamy_custom_types_suffix ) {
 	$alkamy_custom_types_table = $wpdb->prefix . $alkamy_custom_types_suffix;
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-	$wpdb->query( "DROP TABLE IF EXISTS `{$alkamy_custom_types_table}`" );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange
+	$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $alkamy_custom_types_table ) );
 }
 
 delete_option( 'alkamy_custom_types_db_version' );

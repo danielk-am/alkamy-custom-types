@@ -8,7 +8,7 @@ Stable tag: 1.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Unified WordPress Design System studio for Custom Post Types, Taxonomies, Custom Fields, HPOS Custom Tables, Custom DataViews, Options Pages, Block Bindings, and Frontend Forms.
+WordPress Design System studio for Custom Post Types, Taxonomies, Custom Fields, HPOS Custom Tables, DataViews, Options Pages, and Frontend Forms.
 
 == Description ==
 
