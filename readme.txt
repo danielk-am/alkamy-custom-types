@@ -4,7 +4,7 @@ Tags: custom-post-types, custom-fields, dataviews, custom-tables, design-system
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -32,6 +32,11 @@ Alkamy Custom Types replaces fragmented custom post type, custom field, admin co
 3. Open **Custom Types** in `wp-admin` to install a starter blueprint, import ACF/SCF JSON, or design your own post types, fields, custom tables, DataViews, and frontend forms.
 
 == Changelog ==
+
+= 1.2.0 =
+* Replaced all schema configuration modals with dedicated server-routed 2-column WPDS editor pages across Post Types, Taxonomies, Field Groups, Custom Tables, DataViews, and Options Pages.
+* Added ACF Pro-style Basic Settings + tabbed Advanced Configuration (General, Labels, Visibility, URLs, Permissions, REST API) for Post Types, Taxonomies, and Options Pages, and 4-tab field accordions (General, Validation, Presentation & Block Bindings, Conditional Logic + Sub-Fields) for Field Groups.
+* Added live SQL DDL preview on the Custom Table Editor and live column layout preview with real field pickers on the DataView Editor.
 
 = 1.1.0 =
 * Added dedicated server-routed 2-column WPDS Visual Form Editor with real Field Group and Post Type / Custom Table pickers, inline field composer (add, reorder, half/full width, required/visibility/placeholder overrides), and sticky Live Frontend Preview.

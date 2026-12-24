@@ -12,10 +12,10 @@ describe( 'Alkamy Custom Types UI helpers', () => {
 	} );
 
 	it( 'renders the quiet Alkamy branded footer with version', () => {
-		render( <PluginFooter version="1.1.0" /> );
+		render( <PluginFooter version="1.2.0" /> );
 		expect( screen.getByRole( 'img', { name: 'Alkamy' } ) ).toBeTruthy();
 		expect( screen.getByText( 'Custom Types' ) ).toBeTruthy();
-		expect( screen.getByText( 'v1.1.0' ) ).toBeTruthy();
+		expect( screen.getByText( 'v1.2.0' ) ).toBeTruthy();
 	} );
 
 	it( 'renders status badge with semantic class', () => {

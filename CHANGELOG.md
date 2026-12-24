@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 — 2026-12-25
+
+- Replaced all schema configuration modals with dedicated server-routed 2-column WPDS editor pages for Post Types, Taxonomies, Field Groups, Custom Tables, DataViews, and Options Pages.
+- Added ACF Pro-style progressive disclosure (Basic Settings + tabbed Advanced Configuration for Labels, Visibility, URLs, Permissions, and REST API) and 4-tab Field Group accordions (General + Sub-Fields, Validation, Presentation & Block Bindings, Conditional Logic).
+- Added real-time `CREATE TABLE` DDL preview in Custom Table Editor, real field/column pickers + live layout preview in DataView Editor, and unified `GET /alkamy-custom-types/v1/editor-context`.
+
 ## 1.1.0 — 2026-12-24
 
 - Added dedicated server-routed 2-column WPDS Visual Form Editor (`?page=alkamy-custom-types-form-editor`) with real Field Group, Post Type, and Custom Table pickers, visual field composer (inline fields, drag-free up/down ordering, half/full width, required/visibility/placeholder/help overrides), and sticky Live Frontend Preview.

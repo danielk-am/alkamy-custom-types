@@ -2,21 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { Page } from '@wordpress/admin-ui';
 import { DataViews, type Field, type View } from '@wordpress/dataviews';
-import { Button, Modal, Notice, TextControl, ToggleControl } from '@wordpress/components';
-import { apiDelete, apiGet, apiPost, apiPut, buildQuery, type ListResponse } from '../api';
+import { Button, Notice } from '@wordpress/components';
+import { apiDelete, apiGet, buildQuery, type ListResponse } from '../api';
 import type { BootConfig, SavedViewItem } from '../types';
 import { PluginFooter } from '../components/PluginFooter';
-import { SelectField } from '../components/SelectField';
-
-const EMPTY_VIEW: Partial<SavedViewItem> = {
-	slug: '',
-	title: '',
-	target_kind: 'post_type',
-	target_slug: 'post',
-	is_default: 0,
-	layout_type: 'table',
-	columns: [ 'title', 'status' ],
-};
 
 export function ViewsScreen( { boot }: { boot: BootConfig } ) {
 	const [ items, setItems ] = useState<SavedViewItem[]>( [] );
@@ -24,9 +13,6 @@ export function ViewsScreen( { boot }: { boot: BootConfig } ) {
 	const [ totalPages, setTotalPages ] = useState( 1 );
 	const [ loading, setLoading ] = useState( true );
 	const [ notice, setNotice ] = useState<{ status: 'success' | 'error'; message: string } | null>( null );
-	const [ editing, setEditing ] = useState<Partial<SavedViewItem> | null>( null );
-	const [ colsText, setColsText ] = useState( 'title, status' );
-	const [ saving, setSaving ] = useState( false );
 
 	const [ view, setView ] = useState<View>( {
 		type: 'table',
@@ -58,7 +44,16 @@ export function ViewsScreen( { boot }: { boot: BootConfig } ) {
 
 	const fields = useMemo<Field<SavedViewItem>[]>(
 		() => [
-			{ id: 'title', label: __( 'DataView Preset', 'alkamy-custom-types' ), enableHiding: false },
+			{
+				id: 'title',
+				label: __( 'DataView Preset', 'alkamy-custom-types' ),
+				enableHiding: false,
+				render: ( { item } ) => (
+					<a href={ `${ boot.urls.viewEditor }&id=${ item.id }` } style={ { fontWeight: 600, textDecoration: 'none' } }>
+						{ item.title }
+					</a>
+				),
+			},
 			{
 				id: 'target',
 				label: __( 'Target', 'alkamy-custom-types' ),
@@ -80,7 +75,7 @@ export function ViewsScreen( { boot }: { boot: BootConfig } ) {
 				render: ( { item } ) => ( item.is_default ? __( 'Default', 'alkamy-custom-types' ) : '—' ),
 			},
 		],
-		[]
+		[ boot.urls.viewEditor ]
 	);
 
 	const actions = useMemo(
@@ -101,8 +96,7 @@ export function ViewsScreen( { boot }: { boot: BootConfig } ) {
 				label: __( 'Edit Preset', 'alkamy-custom-types' ),
 				callback: ( rows: SavedViewItem[] ) => {
 					if ( rows[ 0 ] ) {
-						setEditing( { ...rows[ 0 ] } );
-						setColsText( ( rows[ 0 ].columns ?? [] ).join( ', ' ) );
+						window.location.href = `${ boot.urls.viewEditor }&id=${ rows[ 0 ].id }`;
 					}
 				},
 			},
@@ -119,33 +113,8 @@ export function ViewsScreen( { boot }: { boot: BootConfig } ) {
 				},
 			},
 		],
-		[ boot.recordsUrl, load ]
+		[ boot.recordsUrl, boot.urls.viewEditor, load ]
 	);
-
-	const handleSave = async () => {
-		if ( ! editing ) {
-			return;
-		}
-		setSaving( true );
-		try {
-			const payload = {
-				...editing,
-				columns: colsText.split( ',' ).map( ( s ) => s.trim() ).filter( Boolean ),
-			};
-			if ( editing.id ) {
-				await apiPut( `/views/${ editing.id }`, payload );
-			} else {
-				await apiPost( '/views', payload );
-			}
-			setEditing( null );
-			setNotice( { status: 'success', message: __( 'DataView preset saved.', 'alkamy-custom-types' ) } );
-			await load();
-		} catch ( err: unknown ) {
-			setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Could not save DataView preset.', 'alkamy-custom-types' ) } );
-		} finally {
-			setSaving( false );
-		}
-	};
 
 	return (
 		<div className="alkamy-ct-shell">
@@ -154,23 +123,14 @@ export function ViewsScreen( { boot }: { boot: BootConfig } ) {
 				subTitle={ __( 'Create saved column presets, layouts, and filter configurations for any Post Type or HPOS Custom Table.', 'alkamy-custom-types' ) }
 				badges={ <span className="alkamy-ct-badge alkamy-ct-badge--neutral">{ `${ total } ${ __( 'presets', 'alkamy-custom-types' ) }` }</span> }
 				actions={
-					<Button
-						variant="primary"
-						size="compact"
-						onClick={ () => {
-							setEditing( { ...EMPTY_VIEW } );
-							setColsText( 'title, status' );
-						} }
-					>
+					<Button variant="primary" size="compact" href={ boot.urls.viewEditor }>
 						{ __( 'New DataView', 'alkamy-custom-types' ) }
 					</Button>
 				}
 			>
 				{ notice && (
 					<div className="alkamy-ct-notice-wrap">
-						<Notice status={ notice.status } onRemove={ () => setNotice( null ) }>
-							{ notice.message }
-						</Notice>
+						<Notice status={ notice.status } onRemove={ () => setNotice( null ) }>{ notice.message }</Notice>
 					</div>
 				) }
 				<DataViews
@@ -185,77 +145,6 @@ export function ViewsScreen( { boot }: { boot: BootConfig } ) {
 					getItemId={ ( item ) => String( item.id ) }
 				/>
 			</Page>
-
-			{ editing && (
-				<Modal
-					title={ editing.id ? __( 'Edit DataView Preset', 'alkamy-custom-types' ) : __( 'New DataView Preset', 'alkamy-custom-types' ) }
-					onRequestClose={ () => setEditing( null ) }
-					className="alkamy-ct-modal"
-					size="medium"
-				>
-					<div className="alkamy-ct-form-grid">
-						<TextControl
-							label={ __( 'Preset Title', 'alkamy-custom-types' ) }
-							value={ editing.title ?? '' }
-							onChange={ ( val ) => {
-								const autoSlug = ! editing.id && ! editing.slug
-									? val.toLowerCase().replace( /[^a-z0-9]+/g, '_' ).replace( /^_|_$/g, '' )
-									: editing.slug ?? '';
-								setEditing( { ...editing, title: val, slug: autoSlug } );
-							} }
-						/>
-						<TextControl
-							label={ __( 'Slug', 'alkamy-custom-types' ) }
-							value={ editing.slug ?? '' }
-							onChange={ ( val ) => setEditing( { ...editing, slug: val.toLowerCase().replace( /[^a-z0-9_-]/g, '' ) } ) }
-						/>
-						<SelectField
-							label={ __( 'Target Kind', 'alkamy-custom-types' ) }
-							value={ editing.target_kind ?? 'post_type' }
-							options={ [
-								{ key: 'post_type', name: 'Post Type (CPT / Core)' },
-								{ key: 'custom_table', name: 'HPOS Custom Table' },
-							] }
-							onChange={ ( val ) => setEditing( { ...editing, target_kind: val as 'post_type' | 'custom_table' } ) }
-						/>
-						<TextControl
-							label={ __( 'Target Slug (e.g. portfolio, leads, post)', 'alkamy-custom-types' ) }
-							value={ editing.target_slug ?? '' }
-							onChange={ ( val ) => setEditing( { ...editing, target_slug: val.toLowerCase().replace( /[^a-z0-9_-]/g, '' ) } ) }
-						/>
-						<SelectField
-							label={ __( 'Default Layout', 'alkamy-custom-types' ) }
-							value={ editing.layout_type ?? 'table' }
-							options={ [
-								{ key: 'table', name: 'Table' },
-								{ key: 'grid', name: 'Grid' },
-								{ key: 'list', name: 'List' },
-							] }
-							onChange={ ( val ) => setEditing( { ...editing, layout_type: val as 'table' | 'grid' | 'list' } ) }
-						/>
-						<ToggleControl
-							label={ __( 'Set as default view for this target', 'alkamy-custom-types' ) }
-							checked={ Boolean( editing.is_default ) }
-							onChange={ ( v ) => setEditing( { ...editing, is_default: v ? 1 : 0 } ) }
-						/>
-						<div className="alkamy-ct-form-grid--full">
-							<TextControl
-								label={ __( 'Visible Column Keys (comma-separated)', 'alkamy-custom-types' ) }
-								value={ colsText }
-								onChange={ setColsText }
-							/>
-						</div>
-					</div>
-					<div className="alkamy-ct-modal-footer">
-						<Button variant="tertiary" onClick={ () => setEditing( null ) }>
-							{ __( 'Cancel', 'alkamy-custom-types' ) }
-						</Button>
-						<Button variant="primary" isBusy={ saving } onClick={ handleSave }>
-							{ __( 'Save DataView', 'alkamy-custom-types' ) }
-						</Button>
-					</div>
-				</Modal>
-			) }
 			<PluginFooter version={ boot.version } />
 		</div>
 	);
