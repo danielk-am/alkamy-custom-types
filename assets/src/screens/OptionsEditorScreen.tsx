@@ -34,7 +34,7 @@ export function OptionsEditorScreen( { boot }: { boot: BootConfig } ) {
 				setDirty( false );
 			} )
 			.catch( ( err: unknown ) => {
-				setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Failed to load options.', 'alkamy-custom-types' ) } );
+				setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Could not load options.', 'alkamy-custom-types' ) } );
 			} )
 			.finally( () => setLoading( false ) );
 	}, [ slug ] );
@@ -45,9 +45,9 @@ export function OptionsEditorScreen( { boot }: { boot: BootConfig } ) {
 		try {
 			await apiPut( `/options-pages/${ slug }/values`, { values } );
 			setDirty( false );
-			setNotice( { status: 'success', message: __( 'Options saved.', 'alkamy-custom-types' ) } );
+			setNotice( { status: 'success', message: __( 'Changes saved.', 'alkamy-custom-types' ) } );
 		} catch ( err: unknown ) {
-			setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Failed to save options.', 'alkamy-custom-types' ) } );
+			setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Could not save options.', 'alkamy-custom-types' ) } );
 		} finally {
 			setSaving( false );
 		}
@@ -62,7 +62,7 @@ export function OptionsEditorScreen( { boot }: { boot: BootConfig } ) {
 		<div className="alkamy-ct-shell">
 			<Page
 				title={ payload?.page?.page_title ?? slug }
-				subTitle={ __( 'Global options stored cleanly in Alkamy Custom Types and bindable via alkamy/field Block Bindings.', 'alkamy-custom-types' ) }
+				subTitle={ __( 'Update these site-wide settings and save your changes.', 'alkamy-custom-types' ) }
 				actions={
 					<Button
 						variant="primary"
@@ -71,7 +71,7 @@ export function OptionsEditorScreen( { boot }: { boot: BootConfig } ) {
 						isBusy={ saving }
 						onClick={ handleSave }
 					>
-						{ __( 'Save Options', 'alkamy-custom-types' ) }
+						{ __( 'Save Changes', 'alkamy-custom-types' ) }
 					</Button>
 				}
 			>
@@ -84,12 +84,19 @@ export function OptionsEditorScreen( { boot }: { boot: BootConfig } ) {
 				) }
 				<div className="alkamy-ct-content" style={ { maxWidth: '720px' } }>
 					{ loading ? (
-						<Spinner />
+						<div className="alkamy-ct-spinner-wrap" role="status">
+							<Spinner />
+							<span>{ __( 'Loading options…', 'alkamy-custom-types' ) }</span>
+						</div>
 					) : ( payload?.fields?.length ?? 0 ) === 0 ? (
-						<p>
-							{ __( 'No Field Groups are attached to this Options Page yet. Attach a Field Group with location rule options_page ==', 'alkamy-custom-types' ) }{ ' ' }
-							<code className="alkamy-ct-code">{ slug }</code>.
-						</p>
+						<div className="alkamy-ct-empty-box">
+							<p style={ { margin: 0 } }>
+								{ __( 'No fields are assigned to this page yet. Open Field Groups and add a location rule for this Options Page.', 'alkamy-custom-types' ) }
+							</p>
+							<Button variant="secondary" size="compact" href={ boot.urls.fieldGroups }>
+								{ __( 'Open field groups', 'alkamy-custom-types' ) }
+							</Button>
+						</div>
 					) : (
 						<div className="alkamy-ct-form-grid">
 							{ ( payload?.fields ?? [] ).map( ( f ) => {
@@ -98,6 +105,7 @@ export function OptionsEditorScreen( { boot }: { boot: BootConfig } ) {
 									return (
 										<div key={ f.name } className="alkamy-ct-form-grid--full">
 											<ToggleControl
+												__nextHasNoMarginBottom
 												label={ f.label }
 												help={ f.instructions }
 												checked={ Boolean( val ) }
@@ -110,6 +118,7 @@ export function OptionsEditorScreen( { boot }: { boot: BootConfig } ) {
 									return (
 										<div key={ f.name } className="alkamy-ct-form-grid--full">
 											<TextareaControl
+												__nextHasNoMarginBottom
 												label={ f.label }
 												help={ f.instructions }
 												value={ String( val ) }
@@ -125,7 +134,7 @@ export function OptionsEditorScreen( { boot }: { boot: BootConfig } ) {
 											label={ f.label }
 											value={ String( val ) }
 											options={ [
-												{ key: '', name: '— Select —' },
+												{ key: '', name: __( '— Select —', 'alkamy-custom-types' ) },
 												...Object.entries( f.choices ).map( ( [ k, v ] ) => ( { key: k, name: v } ) ),
 											] }
 											onChange={ ( v ) => setFieldValue( f.name, v ) }
@@ -135,6 +144,8 @@ export function OptionsEditorScreen( { boot }: { boot: BootConfig } ) {
 								return (
 									<TextControl
 										key={ f.name }
+										__next40pxDefaultSize
+										__nextHasNoMarginBottom
 										label={ f.label }
 										help={ f.instructions }
 										type={ f.type === 'email' ? 'email' : f.type === 'url' ? 'url' : f.type === 'number' ? 'number' : 'text' }

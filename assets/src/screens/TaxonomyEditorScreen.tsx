@@ -17,7 +17,7 @@ import { moreVertical } from '@wordpress/icons';
 import { apiDelete, apiGet, apiPost, apiPut } from '../api';
 import type { BootConfig, EditorContextPayload, TaxonomyItem } from '../types';
 import { PluginFooter } from '../components/PluginFooter';
-import { SelectField, StatusBadge } from '../components/SelectField';
+import { ConfirmDeleteModal, SelectField, StatusBadge } from '../components/SelectField';
 
 type TaxTab = 'general' | 'labels' | 'visibility' | 'urls' | 'rest';
 
@@ -70,6 +70,8 @@ export function TaxonomyEditorScreen( { boot }: { boot: BootConfig } ) {
 	const [ advTab, setAdvTab ] = useState<TaxTab>( 'general' );
 	const [ loading, setLoading ] = useState( true );
 	const [ saving, setSaving ] = useState( false );
+	const [ deleting, setDeleting ] = useState( false );
+	const [ confirmOpen, setConfirmOpen ] = useState( false );
 	const [ notice, setNotice ] = useState<{ status: 'success' | 'error'; message: string } | null>( null );
 
 	useEffect( () => {
@@ -96,7 +98,7 @@ export function TaxonomyEditorScreen( { boot }: { boot: BootConfig } ) {
 				}
 			} catch ( err: unknown ) {
 				if ( ! cancelled ) {
-					setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Failed to load taxonomy.', 'alkamy-custom-types' ) } );
+					setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Could not load taxonomy.', 'alkamy-custom-types' ) } );
 				}
 			} finally {
 				if ( ! cancelled ) {
@@ -139,8 +141,15 @@ export function TaxonomyEditorScreen( { boot }: { boot: BootConfig } ) {
 		if ( itemId <= 0 ) {
 			return;
 		}
-		await apiDelete( `/taxonomies/${ itemId }` );
-		window.location.href = boot.urls.taxonomies;
+		setDeleting( true );
+		try {
+			await apiDelete( `/taxonomies/${ itemId }` );
+			window.location.href = boot.urls.taxonomies;
+		} catch ( err: unknown ) {
+			setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Could not delete taxonomy.', 'alkamy-custom-types' ) } );
+			setDeleting( false );
+			setConfirmOpen( false );
+		}
 	};
 
 	const rewriteSlug = item.rewrite?.slug || item.slug || 'taxonomy';
@@ -153,14 +162,17 @@ export function TaxonomyEditorScreen( { boot }: { boot: BootConfig } ) {
 		{ id: 'rest', label: __( 'REST API', 'alkamy-custom-types' ) },
 	];
 
+	const heading = item.plural_label || ( itemId > 0 ? __( 'Edit Taxonomy', 'alkamy-custom-types' ) : __( 'New Taxonomy', 'alkamy-custom-types' ) );
+
 	return (
 		<div className="alkamy-ct-shell alkamy-ct-shell--two-col">
 			<Page
+				ariaLabel={ heading }
 				breadcrumbs={
 					<nav className="alkamy-ct-breadcrumbs" aria-label={ __( 'Breadcrumb', 'alkamy-custom-types' ) }>
 						<a href={ boot.urls.taxonomies }>{ __( 'Taxonomies', 'alkamy-custom-types' ) }</a>
 						<span aria-hidden="true">/</span>
-						<h1>{ item.plural_label || ( itemId > 0 ? __( 'Edit Taxonomy', 'alkamy-custom-types' ) : __( 'Add New Taxonomy', 'alkamy-custom-types' ) ) }</h1>
+						<h1>{ heading }</h1>
 					</nav>
 				}
 				badges={ <StatusBadge status={ item.status ?? 'active' } /> }
@@ -174,11 +186,11 @@ export function TaxonomyEditorScreen( { boot }: { boot: BootConfig } ) {
 							{ ( { onClose } ) => (
 								<>
 									<MenuGroup>
-										<MenuItem href={ boot.urls.taxonomies }>{ __( 'All Taxonomies', 'alkamy-custom-types' ) }</MenuItem>
+										<MenuItem href={ boot.urls.taxonomies }>{ __( 'Back to Taxonomies', 'alkamy-custom-types' ) }</MenuItem>
 									</MenuGroup>
 									{ itemId > 0 && (
 										<MenuGroup>
-											<MenuItem isDestructive onClick={ () => { onClose(); handleDelete(); } }>
+											<MenuItem isDestructive onClick={ () => { onClose(); setConfirmOpen( true ); } }>
 												{ __( 'Delete Taxonomy', 'alkamy-custom-types' ) }
 											</MenuItem>
 										</MenuGroup>
@@ -195,7 +207,10 @@ export function TaxonomyEditorScreen( { boot }: { boot: BootConfig } ) {
 					</div>
 				) }
 				{ loading ? (
-					<div className="alkamy-ct-content"><Spinner /></div>
+					<div className="alkamy-ct-spinner-wrap" role="status">
+						<Spinner />
+						<span>{ __( 'Loading taxonomy…', 'alkamy-custom-types' ) }</span>
+					</div>
 				) : (
 					<div className="alkamy-ct-workspace">
 						<div className="alkamy-ct-workspace__main">
@@ -203,8 +218,10 @@ export function TaxonomyEditorScreen( { boot }: { boot: BootConfig } ) {
 								<h2 className="alkamy-ct-section-title">{ __( 'Basic Settings', 'alkamy-custom-types' ) }</h2>
 								<div className="alkamy-ct-form-grid">
 									<TextControl
+										__next40pxDefaultSize
+										__nextHasNoMarginBottom
 										label={ __( 'Plural Label', 'alkamy-custom-types' ) }
-										placeholder="Genres"
+										placeholder="Industries"
 										value={ item.plural_label ?? '' }
 										onChange={ ( val ) => {
 											const autoSlug =
@@ -215,13 +232,18 @@ export function TaxonomyEditorScreen( { boot }: { boot: BootConfig } ) {
 										} }
 									/>
 									<TextControl
+										__next40pxDefaultSize
+										__nextHasNoMarginBottom
 										label={ __( 'Singular Label', 'alkamy-custom-types' ) }
-										placeholder="Genre"
+										placeholder="Industry"
 										value={ item.singular_label ?? '' }
 										onChange={ ( val ) => setItem( { ...item, singular_label: val } ) }
 									/>
 									<TextControl
-										label={ __( 'Taxonomy Key (max 32 chars)', 'alkamy-custom-types' ) }
+										__next40pxDefaultSize
+										__nextHasNoMarginBottom
+										label={ __( 'Taxonomy Key', 'alkamy-custom-types' ) }
+										help={ __( 'Max 32 characters. Lowercase letters, numbers, and underscores only.', 'alkamy-custom-types' ) }
 										value={ item.slug ?? '' }
 										onChange={ ( val ) => setItem( { ...item, slug: val.toLowerCase().replace( /[^a-z0-9_-]/g, '' ).slice( 0, 32 ) } ) }
 									/>
@@ -235,37 +257,41 @@ export function TaxonomyEditorScreen( { boot }: { boot: BootConfig } ) {
 										onChange={ ( val ) => setItem( { ...item, status: val as 'active' | 'paused' } ) }
 									/>
 									<ToggleControl
+										__nextHasNoMarginBottom
 										label={ __( 'Public', 'alkamy-custom-types' ) }
 										checked={ Boolean( item.is_public ) }
 										onChange={ ( v ) => setItem( { ...item, is_public: v ? 1 : 0 } ) }
 									/>
 									<ToggleControl
-										label={ __( 'Hierarchical (Category-style)', 'alkamy-custom-types' ) }
+										__nextHasNoMarginBottom
+										label={ __( 'Hierarchical', 'alkamy-custom-types' ) }
+										help={ __( 'Allow parent and child terms, like Categories.', 'alkamy-custom-types' ) }
 										checked={ Boolean( item.hierarchical ) }
 										onChange={ ( v ) => setItem( { ...item, hierarchical: v ? 1 : 0 } ) }
 									/>
 									<div className="alkamy-ct-form-grid--full">
-										<strong style={ { display: 'block', fontSize: '12px', marginBottom: '8px' } }>
-											{ __( 'Post Types', 'alkamy-custom-types' ) }
-										</strong>
-										<div className="alkamy-ct-checkbox-grid">
-											{ ( context?.wp_post_types ?? [] ).map( ( pt ) => {
-												const list = item.object_types ?? [];
-												return (
-													<CheckboxControl
-														key={ pt.slug }
-														label={ `${ pt.label } (${ pt.slug })` }
-														checked={ list.includes( pt.slug ) }
-														onChange={ ( next ) =>
-															setItem( {
-																...item,
-																object_types: next ? [ ...list, pt.slug ] : list.filter( ( s ) => s !== pt.slug ),
-															} )
-														}
-													/>
-												);
-											} ) }
-										</div>
+										<fieldset className="alkamy-ct-fieldset">
+											<legend>{ __( 'Post Types', 'alkamy-custom-types' ) }</legend>
+											<div className="alkamy-ct-checkbox-grid">
+												{ ( context?.wp_post_types ?? [] ).map( ( pt ) => {
+													const list = item.object_types ?? [];
+													return (
+														<CheckboxControl
+															key={ pt.slug }
+															__nextHasNoMarginBottom
+															label={ `${ pt.label } (${ pt.slug })` }
+															checked={ list.includes( pt.slug ) }
+															onChange={ ( next ) =>
+																setItem( {
+																	...item,
+																	object_types: next ? [ ...list, pt.slug ] : list.filter( ( s ) => s !== pt.slug ),
+																} )
+															}
+														/>
+													);
+												} ) }
+											</div>
+										</fieldset>
 									</div>
 								</div>
 							</section>
@@ -274,8 +300,9 @@ export function TaxonomyEditorScreen( { boot }: { boot: BootConfig } ) {
 
 							<section className="alkamy-ct-editor-section">
 								<ToggleControl
-									label={ __( 'Advanced Configuration', 'alkamy-custom-types' ) }
-									help={ __( 'Configure default terms, labels, quick-edit visibility, rewrite slugs, and REST base.', 'alkamy-custom-types' ) }
+									__nextHasNoMarginBottom
+									label={ __( 'Advanced Settings', 'alkamy-custom-types' ) }
+									help={ __( 'Customize default terms, labels, admin visibility, URLs, and REST API.', 'alkamy-custom-types' ) }
 									checked={ showAdvanced }
 									onChange={ setShowAdvanced }
 								/>
@@ -299,23 +326,29 @@ export function TaxonomyEditorScreen( { boot }: { boot: BootConfig } ) {
 											{ advTab === 'general' && (
 												<div className="alkamy-ct-form-grid">
 													<TextControl
-														label={ __( 'Default Term Name (optional)', 'alkamy-custom-types' ) }
+														__next40pxDefaultSize
+														__nextHasNoMarginBottom
+														label={ __( 'Default Term Name', 'alkamy-custom-types' ) }
 														value={ String( item.args?.default_term_name ?? '' ) }
 														onChange={ ( v ) => setArg( 'default_term_name', v ) }
 													/>
 													<TextControl
-														label={ __( 'Default Term Slug (optional)', 'alkamy-custom-types' ) }
+														__next40pxDefaultSize
+														__nextHasNoMarginBottom
+														label={ __( 'Default Term Slug', 'alkamy-custom-types' ) }
 														value={ String( item.args?.default_term_slug ?? '' ) }
 														onChange={ ( v ) => setArg( 'default_term_slug', v ) }
 													/>
 													<div className="alkamy-ct-form-grid--full">
 														<TextareaControl
+															__nextHasNoMarginBottom
 															label={ __( 'Description', 'alkamy-custom-types' ) }
 															value={ item.description ?? '' }
 															onChange={ ( v ) => setItem( { ...item, description: v } ) }
 														/>
 													</div>
 													<ToggleControl
+														__nextHasNoMarginBottom
 														label={ __( 'Sort Terms by Assignment Order', 'alkamy-custom-types' ) }
 														checked={ Boolean( item.args?.sort ) }
 														onChange={ ( v ) => setArg( 'sort', v ) }
@@ -327,16 +360,18 @@ export function TaxonomyEditorScreen( { boot }: { boot: BootConfig } ) {
 													<div style={ { display: 'flex', justifyContent: 'flex-end', marginBottom: '12px' } }>
 														<Button
 															variant="secondary"
-															size="small"
+															size="compact"
 															onClick={ () => setItem( { ...item, labels: defaultTaxLabels( item.singular_label ?? '', item.plural_label ?? '' ) } ) }
 														>
-															{ __( 'Regenerate Labels', 'alkamy-custom-types' ) }
+															{ __( 'Reset labels', 'alkamy-custom-types' ) }
 														</Button>
 													</div>
 													<div className="alkamy-ct-form-grid">
 														{ Object.entries( defaultTaxLabels( item.singular_label ?? '', item.plural_label ?? '' ) ).map( ( [ k, ph ] ) => (
 															<TextControl
 																key={ k }
+																__next40pxDefaultSize
+																__nextHasNoMarginBottom
 																label={ k.replace( /_/g, ' ' ).replace( /\b\w/g, ( c ) => c.toUpperCase() ) }
 																placeholder={ ph }
 																value={ item.labels?.[ k ] ?? '' }
@@ -348,30 +383,32 @@ export function TaxonomyEditorScreen( { boot }: { boot: BootConfig } ) {
 											) }
 											{ advTab === 'visibility' && (
 												<div className="alkamy-ct-form-grid">
-													<ToggleControl label={ __( 'Show in UI', 'alkamy-custom-types' ) } checked={ item.args?.show_ui !== false } onChange={ ( v ) => setArg( 'show_ui', v ) } />
-													<ToggleControl label={ __( 'Show in Admin Menu', 'alkamy-custom-types' ) } checked={ item.args?.show_in_menu !== false } onChange={ ( v ) => setArg( 'show_in_menu', v ) } />
-													<ToggleControl label={ __( 'Show Admin Column', 'alkamy-custom-types' ) } checked={ Boolean( item.show_admin_column ) } onChange={ ( v ) => setItem( { ...item, show_admin_column: v ? 1 : 0 } ) } />
-													<ToggleControl label={ __( 'Show in Quick Edit', 'alkamy-custom-types' ) } checked={ item.args?.show_in_quick_edit !== false } onChange={ ( v ) => setArg( 'show_in_quick_edit', v ) } />
-													<ToggleControl label={ __( 'Show in Tag Cloud Widget', 'alkamy-custom-types' ) } checked={ item.args?.show_tagcloud !== false } onChange={ ( v ) => setArg( 'show_tagcloud', v ) } />
+													<ToggleControl __nextHasNoMarginBottom label={ __( 'Show in WordPress Admin', 'alkamy-custom-types' ) } checked={ item.args?.show_ui !== false } onChange={ ( v ) => setArg( 'show_ui', v ) } />
+													<ToggleControl __nextHasNoMarginBottom label={ __( 'Show in Admin Menu', 'alkamy-custom-types' ) } checked={ item.args?.show_in_menu !== false } onChange={ ( v ) => setArg( 'show_in_menu', v ) } />
+													<ToggleControl __nextHasNoMarginBottom label={ __( 'Show Column in Post List', 'alkamy-custom-types' ) } checked={ Boolean( item.show_admin_column ) } onChange={ ( v ) => setItem( { ...item, show_admin_column: v ? 1 : 0 } ) } />
+													<ToggleControl __nextHasNoMarginBottom label={ __( 'Show in Quick Edit', 'alkamy-custom-types' ) } checked={ item.args?.show_in_quick_edit !== false } onChange={ ( v ) => setArg( 'show_in_quick_edit', v ) } />
+													<ToggleControl __nextHasNoMarginBottom label={ __( 'Show in Tag Cloud', 'alkamy-custom-types' ) } checked={ item.args?.show_tagcloud !== false } onChange={ ( v ) => setArg( 'show_tagcloud', v ) } />
 												</div>
 											) }
 											{ advTab === 'urls' && (
 												<div className="alkamy-ct-form-grid">
 													<TextControl
-														label={ __( 'Rewrite Slug', 'alkamy-custom-types' ) }
-														placeholder={ item.slug || 'genre' }
+														__next40pxDefaultSize
+														__nextHasNoMarginBottom
+														label={ __( 'URL Rewrite Slug', 'alkamy-custom-types' ) }
+														placeholder={ item.slug || 'industry' }
 														value={ item.rewrite?.slug ?? '' }
 														onChange={ ( v ) => setItem( { ...item, rewrite: { ...( item.rewrite ?? {} ), slug: v } } ) }
 													/>
-													<ToggleControl label={ __( 'Front URL Prefix (with_front)', 'alkamy-custom-types' ) } checked={ item.rewrite?.with_front !== false } onChange={ ( v ) => setItem( { ...item, rewrite: { ...( item.rewrite ?? {} ), with_front: v } } ) } />
-													<ToggleControl label={ __( 'Hierarchical Term URLs', 'alkamy-custom-types' ) } checked={ Boolean( item.rewrite?.hierarchical ) } onChange={ ( v ) => setItem( { ...item, rewrite: { ...( item.rewrite ?? {} ), hierarchical: v } } ) } />
-													<ToggleControl label={ __( 'Public Query Var', 'alkamy-custom-types' ) } checked={ item.args?.query_var !== false } onChange={ ( v ) => setArg( 'query_var', v ) } />
+													<ToggleControl __nextHasNoMarginBottom label={ __( 'Include Blog Prefix in URL', 'alkamy-custom-types' ) } checked={ item.rewrite?.with_front !== false } onChange={ ( v ) => setItem( { ...item, rewrite: { ...( item.rewrite ?? {} ), with_front: v } } ) } />
+													<ToggleControl __nextHasNoMarginBottom label={ __( 'Hierarchical Term URLs', 'alkamy-custom-types' ) } checked={ Boolean( item.rewrite?.hierarchical ) } onChange={ ( v ) => setItem( { ...item, rewrite: { ...( item.rewrite ?? {} ), hierarchical: v } } ) } />
+													<ToggleControl __nextHasNoMarginBottom label={ __( 'Allow URL Queries', 'alkamy-custom-types' ) } checked={ item.args?.query_var !== false } onChange={ ( v ) => setArg( 'query_var', v ) } />
 												</div>
 											) }
 											{ advTab === 'rest' && (
 												<div className="alkamy-ct-form-grid">
-													<ToggleControl label={ __( 'Show in REST API', 'alkamy-custom-types' ) } checked={ Boolean( item.show_in_rest ) } onChange={ ( v ) => setItem( { ...item, show_in_rest: v ? 1 : 0 } ) } />
-													<TextControl label={ __( 'REST Base URL', 'alkamy-custom-types' ) } placeholder={ item.slug || 'genre' } value={ String( item.args?.rest_base ?? '' ) } onChange={ ( v ) => setArg( 'rest_base', v ) } />
+													<ToggleControl __nextHasNoMarginBottom label={ __( 'Show in REST API', 'alkamy-custom-types' ) } checked={ Boolean( item.show_in_rest ) } onChange={ ( v ) => setItem( { ...item, show_in_rest: v ? 1 : 0 } ) } />
+													<TextControl __next40pxDefaultSize __nextHasNoMarginBottom label={ __( 'REST Base Slug', 'alkamy-custom-types' ) } placeholder={ item.slug || 'industry' } value={ String( item.args?.rest_base ?? '' ) } onChange={ ( v ) => setArg( 'rest_base', v ) } />
 												</div>
 											) }
 										</div>
@@ -382,15 +419,15 @@ export function TaxonomyEditorScreen( { boot }: { boot: BootConfig } ) {
 
 						<aside className="alkamy-ct-workspace__aside">
 							<div className="alkamy-ct-workspace__sticky">
-								<div className="alkamy-ct-preview-card">
-									<div className="alkamy-ct-preview-card__header">
-										<span className="alkamy-ct-preview-card__eyebrow">{ __( 'Taxonomy Summary', 'alkamy-custom-types' ) }</span>
+								<div className="alkamy-ct-aside-section">
+									<div className="alkamy-ct-preview-card__header" style={ { marginBottom: 0 } }>
+										<h2 className="alkamy-ct-preview-card__eyebrow">{ __( 'Summary', 'alkamy-custom-types' ) }</h2>
 										<StatusBadge status={ item.status ?? 'active' } />
 									</div>
 									<dl className="alkamy-ct-summary-dl">
 										<dt>{ __( 'Term Archive URL', 'alkamy-custom-types' ) }</dt>
 										<dd><code className="alkamy-ct-code">{ `${ siteUrl }${ rewriteSlug }/sample-term/` }</code></dd>
-										<dt>{ __( 'REST Endpoint', 'alkamy-custom-types' ) }</dt>
+										<dt>{ __( 'REST API URL', 'alkamy-custom-types' ) }</dt>
 										<dd><code className="alkamy-ct-code">{ item.show_in_rest ? `/wp-json/wp/v2/${ ( item.args?.rest_base as string ) || item.slug || '...' }` : __( 'Disabled', 'alkamy-custom-types' ) }</code></dd>
 										<dt>{ __( 'Attached Post Types', 'alkamy-custom-types' ) }</dt>
 										<dd>{ ( item.object_types ?? [] ).join( ', ' ) || '—' }</dd>
@@ -402,6 +439,15 @@ export function TaxonomyEditorScreen( { boot }: { boot: BootConfig } ) {
 				) }
 			</Page>
 			<PluginFooter version={ boot.version } />
+			{ confirmOpen && (
+				<ConfirmDeleteModal
+					title={ __( 'Delete Taxonomy', 'alkamy-custom-types' ) }
+					message={ `${ __( 'Delete', 'alkamy-custom-types' ) } “${ item.plural_label || item.slug }”? ${ __( 'This cannot be undone.', 'alkamy-custom-types' ) }` }
+					busy={ deleting }
+					onConfirm={ handleDelete }
+					onCancel={ () => setConfirmOpen( false ) }
+				/>
+			) }
 		</div>
 	);
 }

@@ -12,42 +12,42 @@ import {
 	TextareaControl,
 	ToggleControl,
 } from '@wordpress/components';
-import { arrowDown, arrowUp, copy, moreVertical, trash } from '@wordpress/icons';
+import { arrowDown, arrowUp, chevronDown, chevronRight, copy, Icon, moreVertical, plus, trash } from '@wordpress/icons';
 import { apiDelete, apiGet, apiPost, apiPut } from '../api';
 import type { BootConfig, EditorContextPayload, FieldDefinition, FieldGroupItem, LocationRule } from '../types';
 import { PluginFooter } from '../components/PluginFooter';
-import { SelectField, StatusBadge, type SelectOption } from '../components/SelectField';
+import { ConfirmDeleteModal, SelectField, StatusBadge, type SelectOption } from '../components/SelectField';
 
 const FIELD_TYPE_OPTIONS: SelectOption[] = [
-	{ key: 'text', name: 'Text' },
-	{ key: 'textarea', name: 'Textarea' },
-	{ key: 'email', name: 'Email' },
-	{ key: 'url', name: 'URL' },
-	{ key: 'number', name: 'Number' },
-	{ key: 'range', name: 'Range' },
-	{ key: 'color', name: 'Color Picker' },
-	{ key: 'toggle', name: 'Toggle (True/False)' },
-	{ key: 'select', name: 'Select' },
-	{ key: 'multi_select', name: 'Multi-Select' },
-	{ key: 'radio', name: 'Radio' },
-	{ key: 'checkbox', name: 'Checkboxes' },
-	{ key: 'date', name: 'Date Picker' },
-	{ key: 'datetime', name: 'Date & Time' },
-	{ key: 'time', name: 'Time Picker' },
-	{ key: 'wysiwyg', name: 'Rich Text (HTML)' },
-	{ key: 'image', name: 'Image' },
-	{ key: 'file', name: 'File' },
-	{ key: 'gallery', name: 'Gallery' },
-	{ key: 'oembed', name: 'oEmbed' },
-	{ key: 'link', name: 'Link (URL + Title)' },
-	{ key: 'post_object', name: 'Post Object' },
-	{ key: 'relationship', name: 'Bidirectional Relationship' },
-	{ key: 'taxonomy_term', name: 'Taxonomy Term' },
-	{ key: 'user', name: 'User' },
-	{ key: 'group', name: 'Group (Nested Fields)' },
-	{ key: 'repeater', name: 'Repeater (Rows)' },
-	{ key: 'flexible_content', name: 'Flexible Content' },
-	{ key: 'code', name: 'Code / JSON' },
+	{ key: 'text', name: __( 'Text', 'alkamy-custom-types' ) },
+	{ key: 'textarea', name: __( 'Textarea', 'alkamy-custom-types' ) },
+	{ key: 'email', name: __( 'Email', 'alkamy-custom-types' ) },
+	{ key: 'url', name: __( 'URL', 'alkamy-custom-types' ) },
+	{ key: 'number', name: __( 'Number', 'alkamy-custom-types' ) },
+	{ key: 'range', name: __( 'Range', 'alkamy-custom-types' ) },
+	{ key: 'color', name: __( 'Color Picker', 'alkamy-custom-types' ) },
+	{ key: 'toggle', name: __( 'Toggle', 'alkamy-custom-types' ) },
+	{ key: 'select', name: __( 'Select', 'alkamy-custom-types' ) },
+	{ key: 'multi_select', name: __( 'Multi-Select', 'alkamy-custom-types' ) },
+	{ key: 'radio', name: __( 'Radio', 'alkamy-custom-types' ) },
+	{ key: 'checkbox', name: __( 'Checkboxes', 'alkamy-custom-types' ) },
+	{ key: 'date', name: __( 'Date Picker', 'alkamy-custom-types' ) },
+	{ key: 'datetime', name: __( 'Date & Time', 'alkamy-custom-types' ) },
+	{ key: 'time', name: __( 'Time Picker', 'alkamy-custom-types' ) },
+	{ key: 'wysiwyg', name: __( 'Rich Text', 'alkamy-custom-types' ) },
+	{ key: 'image', name: __( 'Image', 'alkamy-custom-types' ) },
+	{ key: 'file', name: __( 'File', 'alkamy-custom-types' ) },
+	{ key: 'gallery', name: __( 'Gallery', 'alkamy-custom-types' ) },
+	{ key: 'oembed', name: __( 'oEmbed', 'alkamy-custom-types' ) },
+	{ key: 'link', name: __( 'Link', 'alkamy-custom-types' ) },
+	{ key: 'post_object', name: __( 'Post Object', 'alkamy-custom-types' ) },
+	{ key: 'relationship', name: __( 'Relationship', 'alkamy-custom-types' ) },
+	{ key: 'taxonomy_term', name: __( 'Taxonomy Term', 'alkamy-custom-types' ) },
+	{ key: 'user', name: __( 'User', 'alkamy-custom-types' ) },
+	{ key: 'group', name: __( 'Group', 'alkamy-custom-types' ) },
+	{ key: 'repeater', name: __( 'Repeater', 'alkamy-custom-types' ) },
+	{ key: 'flexible_content', name: __( 'Flexible Content', 'alkamy-custom-types' ) },
+	{ key: 'code', name: __( 'Code', 'alkamy-custom-types' ) },
 ];
 
 type FieldTab = 'general' | 'validation' | 'presentation' | 'conditional';
@@ -72,6 +72,8 @@ export function FieldGroupEditorScreen( { boot }: { boot: BootConfig } ) {
 	const [ fieldTab, setFieldTab ] = useState<FieldTab>( 'general' );
 	const [ loading, setLoading ] = useState( true );
 	const [ saving, setSaving ] = useState( false );
+	const [ deleting, setDeleting ] = useState( false );
+	const [ confirmOpen, setConfirmOpen ] = useState( false );
 	const [ notice, setNotice ] = useState<{ status: 'success' | 'error'; message: string } | null>( null );
 
 	useEffect( () => {
@@ -93,7 +95,7 @@ export function FieldGroupEditorScreen( { boot }: { boot: BootConfig } ) {
 				}
 			} catch ( err: unknown ) {
 				if ( ! cancelled ) {
-					setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Failed to load field group.', 'alkamy-custom-types' ) } );
+					setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Could not load field group.', 'alkamy-custom-types' ) } );
 				}
 			} finally {
 				if ( ! cancelled ) {
@@ -164,16 +166,16 @@ export function FieldGroupEditorScreen( { boot }: { boot: BootConfig } ) {
 	const targetValueOptions = ( param: LocationRule['param'] ): SelectOption[] => {
 		const base: SelectOption[] = [ { key: 'all', name: __( 'All', 'alkamy-custom-types' ) } ];
 		if ( param === 'post_type' ) {
-			return [ ...base, ...( context?.wp_post_types ?? [] ).map( ( pt ) => ( { key: pt.slug, name: `${ pt.label } (${ pt.slug })` } ) ) ];
+			return [ ...base, ...( context?.wp_post_types ?? [] ).map( ( pt ) => ( { key: pt.slug, name: pt.label } ) ) ];
 		}
 		if ( param === 'taxonomy' ) {
-			return [ ...base, ...( context?.wp_taxonomies ?? [] ).map( ( tx ) => ( { key: tx.slug, name: `${ tx.label } (${ tx.slug })` } ) ) ];
+			return [ ...base, ...( context?.wp_taxonomies ?? [] ).map( ( tx ) => ( { key: tx.slug, name: tx.label } ) ) ];
 		}
 		if ( param === 'options_page' ) {
-			return [ ...base, ...( context?.options_pages ?? [] ).map( ( op ) => ( { key: op.slug, name: `${ op.page_title } (${ op.slug })` } ) ) ];
+			return [ ...base, ...( context?.options_pages ?? [] ).map( ( op ) => ( { key: op.slug, name: op.page_title } ) ) ];
 		}
 		if ( param === 'custom_table' ) {
-			return [ ...base, ...( context?.tables ?? [] ).map( ( t ) => ( { key: t.slug, name: `${ t.plural_label } (${ t.slug })` } ) ) ];
+			return [ ...base, ...( context?.tables ?? [] ).map( ( t ) => ( { key: t.slug, name: t.plural_label } ) ) ];
 		}
 		return [ { key: 'all', name: __( 'All Users', 'alkamy-custom-types' ) } ];
 	};
@@ -204,27 +206,32 @@ export function FieldGroupEditorScreen( { boot }: { boot: BootConfig } ) {
 		if ( itemId <= 0 ) {
 			return;
 		}
-		await apiDelete( `/field-groups/${ itemId }` );
-		window.location.href = boot.urls.fieldGroups;
+		setDeleting( true );
+		try {
+			await apiDelete( `/field-groups/${ itemId }` );
+			window.location.href = boot.urls.fieldGroups;
+		} catch ( err: unknown ) {
+			setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Could not delete field group.', 'alkamy-custom-types' ) } );
+			setDeleting( false );
+			setConfirmOpen( false );
+		}
 	};
+
+	const heading = group.title || ( itemId > 0 ? __( 'Edit Field Group', 'alkamy-custom-types' ) : __( 'New Field Group', 'alkamy-custom-types' ) );
 
 	return (
 		<div className="alkamy-ct-shell alkamy-ct-shell--two-col">
 			<Page
+				ariaLabel={ heading }
 				breadcrumbs={
 					<nav className="alkamy-ct-breadcrumbs" aria-label={ __( 'Breadcrumb', 'alkamy-custom-types' ) }>
 						<a href={ boot.urls.fieldGroups }>{ __( 'Field Groups', 'alkamy-custom-types' ) }</a>
 						<span aria-hidden="true">/</span>
-						<h1>{ group.title || ( itemId > 0 ? __( 'Edit Field Group', 'alkamy-custom-types' ) : __( 'Add New Field Group', 'alkamy-custom-types' ) ) }</h1>
+						<h1>{ heading }</h1>
 					</nav>
 				}
-				badges={
-					<span style={ { display: 'inline-flex', gap: '6px', alignItems: 'center' } }>
-						<StatusBadge status={ group.status ?? 'active' } />
-						<span className="alkamy-ct-badge alkamy-ct-badge--neutral">{ `${ fields.length } ${ __( 'fields', 'alkamy-custom-types' ) }` }</span>
-					</span>
-				}
-				subTitle={ __( 'Build reusable field schemas with ACF-style General, Validation, Presentation, and Conditional Logic tabs.', 'alkamy-custom-types' ) }
+				badges={ <StatusBadge status={ group.status ?? 'active' } /> }
+				subTitle={ __( 'Add custom fields, set validation rules, and choose where this group appears.', 'alkamy-custom-types' ) }
 				actions={
 					<div className="alkamy-ct-header-actions">
 						<Button variant="primary" size="compact" isBusy={ saving } onClick={ handleSave }>
@@ -234,11 +241,11 @@ export function FieldGroupEditorScreen( { boot }: { boot: BootConfig } ) {
 							{ ( { onClose } ) => (
 								<>
 									<MenuGroup>
-										<MenuItem href={ boot.urls.fieldGroups }>{ __( 'All Field Groups', 'alkamy-custom-types' ) }</MenuItem>
+										<MenuItem href={ boot.urls.fieldGroups }>{ __( 'Back to Field Groups', 'alkamy-custom-types' ) }</MenuItem>
 									</MenuGroup>
 									{ itemId > 0 && (
 										<MenuGroup>
-											<MenuItem isDestructive onClick={ () => { onClose(); handleDelete(); } }>
+											<MenuItem isDestructive onClick={ () => { onClose(); setConfirmOpen( true ); } }>
 												{ __( 'Delete Field Group', 'alkamy-custom-types' ) }
 											</MenuItem>
 										</MenuGroup>
@@ -255,14 +262,19 @@ export function FieldGroupEditorScreen( { boot }: { boot: BootConfig } ) {
 					</div>
 				) }
 				{ loading ? (
-					<div className="alkamy-ct-content"><Spinner /></div>
+					<div className="alkamy-ct-spinner-wrap" role="status">
+						<Spinner />
+						<span>{ __( 'Loading field group…', 'alkamy-custom-types' ) }</span>
+					</div>
 				) : (
 					<div className="alkamy-ct-workspace">
 						<div className="alkamy-ct-workspace__main">
 							<section className="alkamy-ct-editor-section">
-								<h2 className="alkamy-ct-section-title">{ __( 'Group Identity', 'alkamy-custom-types' ) }</h2>
+								<h2 className="alkamy-ct-section-title">{ __( 'Details', 'alkamy-custom-types' ) }</h2>
 								<div className="alkamy-ct-form-grid">
 									<TextControl
+										__next40pxDefaultSize
+										__nextHasNoMarginBottom
 										label={ __( 'Field Group Title', 'alkamy-custom-types' ) }
 										placeholder="Project Details"
 										value={ group.title ?? '' }
@@ -275,7 +287,9 @@ export function FieldGroupEditorScreen( { boot }: { boot: BootConfig } ) {
 										} }
 									/>
 									<TextControl
-										label={ __( 'Group Key (Slug)', 'alkamy-custom-types' ) }
+										__next40pxDefaultSize
+										__nextHasNoMarginBottom
+										label={ __( 'Group Key', 'alkamy-custom-types' ) }
 										value={ group.slug ?? '' }
 										onChange={ ( val ) => setGroup( { ...group, slug: val.toLowerCase().replace( /[^a-z0-9_-]/g, '' ) } ) }
 									/>
@@ -286,49 +300,56 @@ export function FieldGroupEditorScreen( { boot }: { boot: BootConfig } ) {
 
 							<section className="alkamy-ct-editor-section">
 								<div className="alkamy-ct-section-head">
-									<h2 className="alkamy-ct-section-title" style={ { marginBottom: 0 } }>
+									<h2 className="alkamy-ct-section-title">
 										{ __( 'Fields', 'alkamy-custom-types' ) }
 									</h2>
-									<Button variant="secondary" size="compact" onClick={ addField }>
-										{ __( '+ Add Field', 'alkamy-custom-types' ) }
+									<Button variant="secondary" size="compact" icon={ plus } iconSize={ 16 } onClick={ addField }>
+										{ __( 'Add field', 'alkamy-custom-types' ) }
 									</Button>
 								</div>
 
 								{ fields.length === 0 ? (
 									<div className="alkamy-ct-empty-box">
-										{ __( 'No fields in this group yet. Click "+ Add Field" to create your first custom field.', 'alkamy-custom-types' ) }
+										<p style={ { margin: 0 } }>
+											{ __( 'No fields yet. Select Add field to create your first custom field.', 'alkamy-custom-types' ) }
+										</p>
 									</div>
 								) : (
 									<div className="alkamy-ct-field-stack">
 										{ fields.map( ( field, idx ) => {
 											const open = expandedIdx === idx;
+											const fieldTitle = field.label || field.name;
 											return (
 												<div key={ `${ field.name }-${ idx }` } className="alkamy-ct-field-item">
 													<div className="alkamy-ct-field-item__bar">
 														<button
 															type="button"
+															aria-expanded={ open }
 															className="alkamy-ct-field-item__summary"
 															onClick={ () => {
 																setExpandedIdx( open ? null : idx );
 																setFieldTab( 'general' );
 															} }
 														>
+															<span className="alkamy-ct-field-item__chevron" aria-hidden="true">
+																<Icon icon={ open ? chevronDown : chevronRight } size={ 16 } />
+															</span>
 															<span className="alkamy-ct-order-num">{ idx + 1 }</span>
-															<strong>{ field.label || field.name }</strong>
+															<strong className="alkamy-ct-field-item__label">{ fieldTitle }</strong>
 															<code className="alkamy-ct-code">{ field.name }</code>
 															<span className="alkamy-ct-pill">{ field.type }</span>
-															{ field.required && <span className="alkamy-ct-pill">Required</span> }
-															{ field.allow_in_bindings && <span className="alkamy-ct-pill">Bindings</span> }
+															{ field.required && <span className="alkamy-ct-pill">{ __( 'Required', 'alkamy-custom-types' ) }</span> }
+															{ field.allow_in_bindings && <span className="alkamy-ct-pill">{ __( 'Block Binding', 'alkamy-custom-types' ) }</span> }
 														</button>
 														<div className="alkamy-ct-field-item__controls">
-															<Button icon={ arrowUp } size="small" disabled={ idx === 0 } label={ __( 'Move up', 'alkamy-custom-types' ) } onClick={ () => moveField( idx, -1 ) } />
-															<Button icon={ arrowDown } size="small" disabled={ idx === fields.length - 1 } label={ __( 'Move down', 'alkamy-custom-types' ) } onClick={ () => moveField( idx, 1 ) } />
-															<Button icon={ copy } size="small" label={ __( 'Duplicate field', 'alkamy-custom-types' ) } onClick={ () => duplicateField( idx ) } />
+															<Button icon={ arrowUp } size="small" disabled={ idx === 0 } label={ `${ __( 'Move up:', 'alkamy-custom-types' ) } ${ fieldTitle }` } onClick={ () => moveField( idx, -1 ) } />
+															<Button icon={ arrowDown } size="small" disabled={ idx === fields.length - 1 } label={ `${ __( 'Move down:', 'alkamy-custom-types' ) } ${ fieldTitle }` } onClick={ () => moveField( idx, 1 ) } />
+															<Button icon={ copy } size="small" label={ `${ __( 'Duplicate:', 'alkamy-custom-types' ) } ${ fieldTitle }` } onClick={ () => duplicateField( idx ) } />
 															<Button
 																icon={ trash }
 																size="small"
 																isDestructive
-																label={ __( 'Delete field', 'alkamy-custom-types' ) }
+																label={ `${ __( 'Delete:', 'alkamy-custom-types' ) } ${ fieldTitle }` }
 																onClick={ () => {
 																	setGroup( { ...group, fields: fields.filter( ( _, i ) => i !== idx ) } );
 																	setExpandedIdx( null );
@@ -341,10 +362,10 @@ export function FieldGroupEditorScreen( { boot }: { boot: BootConfig } ) {
 														<div className="alkamy-ct-field-item__body">
 															<div className="alkamy-ct-tabs-bar alkamy-ct-tabs-bar--inline" role="tablist" style={ { marginBottom: '14px' } }>
 																{ ( [
-																	[ 'general', 'General' ],
-																	[ 'validation', 'Validation' ],
-																	[ 'presentation', 'Presentation & Bindings' ],
-																	[ 'conditional', 'Conditional Logic' ],
+																	[ 'general', __( 'General', 'alkamy-custom-types' ) ],
+																	[ 'validation', __( 'Validation', 'alkamy-custom-types' ) ],
+																	[ 'presentation', __( 'Presentation', 'alkamy-custom-types' ) ],
+																	[ 'conditional', __( 'Conditional Logic', 'alkamy-custom-types' ) ],
 																] as Array<[ FieldTab, string ]> ).map( ( [ tid, tlabel ] ) => (
 																	<button
 																		key={ tid }
@@ -368,6 +389,8 @@ export function FieldGroupEditorScreen( { boot }: { boot: BootConfig } ) {
 																		onChange={ ( val ) => updateField( idx, { type: val } ) }
 																	/>
 																	<TextControl
+																		__next40pxDefaultSize
+																		__nextHasNoMarginBottom
 																		label={ __( 'Field Label', 'alkamy-custom-types' ) }
 																		value={ field.label }
 																		onChange={ ( val ) => {
@@ -378,11 +401,16 @@ export function FieldGroupEditorScreen( { boot }: { boot: BootConfig } ) {
 																		} }
 																	/>
 																	<TextControl
-																		label={ __( 'Field Name (Meta Key)', 'alkamy-custom-types' ) }
+																		__next40pxDefaultSize
+																		__nextHasNoMarginBottom
+																		label={ __( 'Field Name', 'alkamy-custom-types' ) }
+																		help={ __( 'Lowercase letters and underscores used to store this field’s value.', 'alkamy-custom-types' ) }
 																		value={ field.name }
 																		onChange={ ( val ) => updateField( idx, { name: val.toLowerCase().replace( /[^a-z0-9_]/g, '' ) } ) }
 																	/>
 																	<TextControl
+																		__next40pxDefaultSize
+																		__nextHasNoMarginBottom
 																		label={ __( 'Default Value', 'alkamy-custom-types' ) }
 																		value={ field.default_value ?? '' }
 																		onChange={ ( val ) => updateField( idx, { default_value: val } ) }
@@ -390,6 +418,8 @@ export function FieldGroupEditorScreen( { boot }: { boot: BootConfig } ) {
 																	{ [ 'select', 'multi_select', 'radio', 'checkbox' ].includes( field.type ) && (
 																		<div className="alkamy-ct-form-grid--full">
 																			<TextControl
+																				__next40pxDefaultSize
+																				__nextHasNoMarginBottom
 																				label={ __( 'Choices (comma-separated)', 'alkamy-custom-types' ) }
 																				value={ Object.values( field.choices ?? {} ).join( ', ' ) }
 																				onChange={ ( raw ) => {
@@ -412,7 +442,9 @@ export function FieldGroupEditorScreen( { boot }: { boot: BootConfig } ) {
 																			/>
 																			{ field.type === 'relationship' && (
 																				<ToggleControl
-																					label={ __( 'Bidirectional Sync (Indexed Relations Table)', 'alkamy-custom-types' ) }
+																					__nextHasNoMarginBottom
+																					label={ __( 'Bidirectional relationship', 'alkamy-custom-types' ) }
+																					help={ __( 'Keep linked items in sync on both sides automatically.', 'alkamy-custom-types' ) }
 																					checked={ Boolean( field.bidirectional ) }
 																					onChange={ ( v ) => updateField( idx, { bidirectional: v } ) }
 																				/>
@@ -425,19 +457,23 @@ export function FieldGroupEditorScreen( { boot }: { boot: BootConfig } ) {
 																				<strong style={ { fontSize: '12px' } }>{ __( 'Sub-Fields', 'alkamy-custom-types' ) }</strong>
 																				<Button
 																					variant="secondary"
-																					size="small"
+																					size="compact"
+																					icon={ plus }
+																					iconSize={ 16 }
 																					onClick={ () => {
 																						const subs = [ ...( field.sub_fields ?? [] ) ];
 																						subs.push( { name: `sub_${ subs.length + 1 }`, label: `Sub Field ${ subs.length + 1 }`, type: 'text' } );
 																						updateField( idx, { sub_fields: subs } );
 																					} }
 																				>
-																					{ __( '+ Add Sub-Field', 'alkamy-custom-types' ) }
+																					{ __( 'Add sub-field', 'alkamy-custom-types' ) }
 																				</Button>
 																			</div>
 																			{ ( field.sub_fields ?? [] ).map( ( sf, sidx ) => (
 																				<div key={ sidx } className="alkamy-ct-builder-row">
 																					<TextControl
+																						__next40pxDefaultSize
+																						__nextHasNoMarginBottom
 																						label={ __( 'Label', 'alkamy-custom-types' ) }
 																						value={ sf.label }
 																						onChange={ ( v ) => {
@@ -447,6 +483,8 @@ export function FieldGroupEditorScreen( { boot }: { boot: BootConfig } ) {
 																						} }
 																					/>
 																					<TextControl
+																						__next40pxDefaultSize
+																						__nextHasNoMarginBottom
 																						label={ __( 'Name', 'alkamy-custom-types' ) }
 																						value={ sf.name }
 																						onChange={ ( v ) => {
@@ -469,7 +507,7 @@ export function FieldGroupEditorScreen( { boot }: { boot: BootConfig } ) {
 																						icon={ trash }
 																						size="small"
 																						isDestructive
-																						label={ __( 'Remove sub-field', 'alkamy-custom-types' ) }
+																						label={ `${ __( 'Remove sub-field:', 'alkamy-custom-types' ) } ${ sf.label || sf.name }` }
 																						onClick={ () => updateField( idx, { sub_fields: ( field.sub_fields ?? [] ).filter( ( _, j ) => j !== sidx ) } ) }
 																					/>
 																				</div>
@@ -482,22 +520,28 @@ export function FieldGroupEditorScreen( { boot }: { boot: BootConfig } ) {
 															{ fieldTab === 'validation' && (
 																<div className="alkamy-ct-form-grid">
 																	<div className="alkamy-ct-form-grid--full">
-																		<ToggleControl label={ __( 'Required', 'alkamy-custom-types' ) } checked={ Boolean( field.required ) } onChange={ ( v ) => updateField( idx, { required: v } ) } />
+																		<ToggleControl __nextHasNoMarginBottom label={ __( 'Required', 'alkamy-custom-types' ) } checked={ Boolean( field.required ) } onChange={ ( v ) => updateField( idx, { required: v } ) } />
 																	</div>
 																	<TextControl
-																		label={ __( 'Character Limit (maxlength)', 'alkamy-custom-types' ) }
+																		__next40pxDefaultSize
+																		__nextHasNoMarginBottom
+																		label={ __( 'Character Limit', 'alkamy-custom-types' ) }
 																		type="number"
 																		value={ field.maxlength !== null && field.maxlength !== undefined ? String( field.maxlength ) : '' }
 																		onChange={ ( v ) => updateField( idx, { maxlength: v === '' ? null : Number( v ) } ) }
 																	/>
 																	<TextControl
-																		label={ __( 'Minimum Value (numbers)', 'alkamy-custom-types' ) }
+																		__next40pxDefaultSize
+																		__nextHasNoMarginBottom
+																		label={ __( 'Minimum Value', 'alkamy-custom-types' ) }
 																		type="number"
 																		value={ field.min !== null && field.min !== undefined ? String( field.min ) : '' }
 																		onChange={ ( v ) => updateField( idx, { min: v === '' ? null : Number( v ) } ) }
 																	/>
 																	<TextControl
-																		label={ __( 'Maximum Value (numbers)', 'alkamy-custom-types' ) }
+																		__next40pxDefaultSize
+																		__nextHasNoMarginBottom
+																		label={ __( 'Maximum Value', 'alkamy-custom-types' ) }
 																		type="number"
 																		value={ field.max !== null && field.max !== undefined ? String( field.max ) : '' }
 																		onChange={ ( v ) => updateField( idx, { max: v === '' ? null : Number( v ) } ) }
@@ -507,18 +551,20 @@ export function FieldGroupEditorScreen( { boot }: { boot: BootConfig } ) {
 
 															{ fieldTab === 'presentation' && (
 																<div className="alkamy-ct-form-grid">
-																	<TextControl label={ __( 'Placeholder Text', 'alkamy-custom-types' ) } value={ field.placeholder ?? '' } onChange={ ( v ) => updateField( idx, { placeholder: v } ) } />
-																	<TextControl label={ __( 'Instructions / Help Text', 'alkamy-custom-types' ) } value={ field.instructions ?? '' } onChange={ ( v ) => updateField( idx, { instructions: v } ) } />
-																	<ToggleControl label={ __( 'Show Column in WPDS DataViews', 'alkamy-custom-types' ) } checked={ field.show_in_dataview !== false } onChange={ ( v ) => updateField( idx, { show_in_dataview: v } ) } />
-																	<ToggleControl label={ __( 'Expose in WordPress REST API', 'alkamy-custom-types' ) } checked={ field.show_in_rest !== false } onChange={ ( v ) => updateField( idx, { show_in_rest: v } ) } />
+																	<TextControl __next40pxDefaultSize __nextHasNoMarginBottom label={ __( 'Placeholder Text', 'alkamy-custom-types' ) } value={ field.placeholder ?? '' } onChange={ ( v ) => updateField( idx, { placeholder: v } ) } />
+																	<TextControl __next40pxDefaultSize __nextHasNoMarginBottom label={ __( 'Instructions', 'alkamy-custom-types' ) } value={ field.instructions ?? '' } onChange={ ( v ) => updateField( idx, { instructions: v } ) } />
+																	<ToggleControl __nextHasNoMarginBottom label={ __( 'Show in Admin Views', 'alkamy-custom-types' ) } checked={ field.show_in_dataview !== false } onChange={ ( v ) => updateField( idx, { show_in_dataview: v } ) } />
+																	<ToggleControl __nextHasNoMarginBottom label={ __( 'Show in REST API', 'alkamy-custom-types' ) } checked={ field.show_in_rest !== false } onChange={ ( v ) => updateField( idx, { show_in_rest: v } ) } />
 																	<div className="alkamy-ct-form-grid--full">
 																		<ToggleControl
-																			label={ __( 'Allow in WordPress Block Bindings (alkamy/field)', 'alkamy-custom-types' ) }
+																			__nextHasNoMarginBottom
+																			label={ __( 'Allow in Block Bindings', 'alkamy-custom-types' ) }
+																			help={ __( 'Let editors connect this field to core blocks via alkamy/field.', 'alkamy-custom-types' ) }
 																			checked={ Boolean( field.allow_in_bindings ) }
 																			onChange={ ( v ) => updateField( idx, { allow_in_bindings: v } ) }
 																		/>
 																		{ field.allow_in_bindings && (
-																			<code className="alkamy-ct-code alkamy-ct-code--block">
+																			<code className="alkamy-ct-code alkamy-ct-code--block" style={ { marginTop: '8px' } }>
 																				{ `<!-- wp:paragraph {"metadata":{"bindings":{"content":{"source":"alkamy/field","args":{"key":"${ field.name }"}}}}} -->` }
 																			</code>
 																		) }
@@ -532,7 +578,9 @@ export function FieldGroupEditorScreen( { boot }: { boot: BootConfig } ) {
 																		<span className="alkamy-ct-muted">{ __( 'Show this field when all rules below match:', 'alkamy-custom-types' ) }</span>
 																		<Button
 																			variant="secondary"
-																			size="small"
+																			size="compact"
+																			icon={ plus }
+																			iconSize={ 16 }
 																			onClick={ () => {
 																				const sibling = fields.find( ( f, i ) => i !== idx )?.name ?? '';
 																				updateField( idx, {
@@ -543,16 +591,16 @@ export function FieldGroupEditorScreen( { boot }: { boot: BootConfig } ) {
 																				} );
 																			} }
 																		>
-																			{ __( '+ Add Rule', 'alkamy-custom-types' ) }
+																			{ __( 'Add rule', 'alkamy-custom-types' ) }
 																		</Button>
 																	</div>
 																	{ ( field.conditional_logic ?? [] ).map( ( rule, ridx ) => (
 																		<div key={ ridx } className="alkamy-ct-builder-row">
 																			<SelectField
-																				label={ __( 'Sibling Field', 'alkamy-custom-types' ) }
+																				label={ __( 'Field', 'alkamy-custom-types' ) }
 																				value={ rule.field }
 																				options={ [
-																					{ key: '', name: '— Field —' },
+																					{ key: '', name: __( '— Select a field —', 'alkamy-custom-types' ) },
 																					...fields.filter( ( _, i ) => i !== idx ).map( ( sf ) => ( { key: sf.name, name: sf.label || sf.name } ) ),
 																				] }
 																				onChange={ ( v ) => {
@@ -565,13 +613,13 @@ export function FieldGroupEditorScreen( { boot }: { boot: BootConfig } ) {
 																				label={ __( 'Operator', 'alkamy-custom-types' ) }
 																				value={ rule.operator }
 																				options={ [
-																					{ key: 'equals', name: 'Equals' },
-																					{ key: 'not_equals', name: 'Does not equal' },
-																					{ key: 'contains', name: 'Contains' },
-																					{ key: 'not_empty', name: 'Has any value' },
-																					{ key: 'empty', name: 'Is empty' },
-																					{ key: 'gt', name: 'Greater than' },
-																					{ key: 'lt', name: 'Less than' },
+																					{ key: 'equals', name: __( 'Equals', 'alkamy-custom-types' ) },
+																					{ key: 'not_equals', name: __( 'Does not equal', 'alkamy-custom-types' ) },
+																					{ key: 'contains', name: __( 'Contains', 'alkamy-custom-types' ) },
+																					{ key: 'not_empty', name: __( 'Has any value', 'alkamy-custom-types' ) },
+																					{ key: 'empty', name: __( 'Is empty', 'alkamy-custom-types' ) },
+																					{ key: 'gt', name: __( 'Greater than', 'alkamy-custom-types' ) },
+																					{ key: 'lt', name: __( 'Less than', 'alkamy-custom-types' ) },
 																				] }
 																				onChange={ ( v ) => {
 																					const nextRules = [ ...( field.conditional_logic ?? [] ) ];
@@ -580,6 +628,8 @@ export function FieldGroupEditorScreen( { boot }: { boot: BootConfig } ) {
 																				} }
 																			/>
 																			<TextControl
+																				__next40pxDefaultSize
+																				__nextHasNoMarginBottom
 																				label={ __( 'Value', 'alkamy-custom-types' ) }
 																				value={ rule.value }
 																				onChange={ ( v ) => {
@@ -592,7 +642,7 @@ export function FieldGroupEditorScreen( { boot }: { boot: BootConfig } ) {
 																				icon={ trash }
 																				size="small"
 																				isDestructive
-																				label={ __( 'Remove rule', 'alkamy-custom-types' ) }
+																				label={ `${ __( 'Remove rule', 'alkamy-custom-types' ) } #${ ridx + 1 }` }
 																				onClick={ () => updateField( idx, { conditional_logic: ( field.conditional_logic ?? [] ).filter( ( _, j ) => j !== ridx ) } ) }
 																			/>
 																		</div>
@@ -612,12 +662,14 @@ export function FieldGroupEditorScreen( { boot }: { boot: BootConfig } ) {
 
 							<section className="alkamy-ct-editor-section">
 								<div className="alkamy-ct-section-head">
-									<h2 className="alkamy-ct-section-title" style={ { marginBottom: 0 } }>
+									<h2 className="alkamy-ct-section-title">
 										{ __( 'Location Rules', 'alkamy-custom-types' ) }
 									</h2>
 									<Button
 										variant="secondary"
 										size="compact"
+										icon={ plus }
+										iconSize={ 16 }
 										onClick={ () =>
 											setGroup( {
 												...group,
@@ -625,7 +677,7 @@ export function FieldGroupEditorScreen( { boot }: { boot: BootConfig } ) {
 											} )
 										}
 									>
-										{ __( '+ Add Rule', 'alkamy-custom-types' ) }
+										{ __( 'Add rule', 'alkamy-custom-types' ) }
 									</Button>
 								</div>
 								{ ( group.location_rules ?? [] ).map( ( rule, ridx ) => (
@@ -634,11 +686,11 @@ export function FieldGroupEditorScreen( { boot }: { boot: BootConfig } ) {
 											label={ __( 'Show if', 'alkamy-custom-types' ) }
 											value={ rule.param }
 											options={ [
-												{ key: 'post_type', name: 'Post Type' },
-												{ key: 'options_page', name: 'Options Page' },
-												{ key: 'taxonomy', name: 'Taxonomy' },
-												{ key: 'custom_table', name: 'Custom Table' },
-												{ key: 'user', name: 'User' },
+												{ key: 'post_type', name: __( 'Post Type', 'alkamy-custom-types' ) },
+												{ key: 'options_page', name: __( 'Options Page', 'alkamy-custom-types' ) },
+												{ key: 'taxonomy', name: __( 'Taxonomy', 'alkamy-custom-types' ) },
+												{ key: 'custom_table', name: __( 'Custom Table', 'alkamy-custom-types' ) },
+												{ key: 'user', name: __( 'User', 'alkamy-custom-types' ) },
 											] }
 											onChange={ ( v ) => {
 												const rules = [ ...( group.location_rules ?? [] ) ];
@@ -650,8 +702,8 @@ export function FieldGroupEditorScreen( { boot }: { boot: BootConfig } ) {
 											label={ __( 'Condition', 'alkamy-custom-types' ) }
 											value={ rule.operator }
 											options={ [
-												{ key: '==', name: 'is equal to' },
-												{ key: '!=', name: 'is not equal to' },
+												{ key: '==', name: __( 'is equal to', 'alkamy-custom-types' ) },
+												{ key: '!=', name: __( 'is not equal to', 'alkamy-custom-types' ) },
 											] }
 											onChange={ ( v ) => {
 												const rules = [ ...( group.location_rules ?? [] ) ];
@@ -673,7 +725,7 @@ export function FieldGroupEditorScreen( { boot }: { boot: BootConfig } ) {
 											icon={ trash }
 											size="small"
 											isDestructive
-											label={ __( 'Remove location rule', 'alkamy-custom-types' ) }
+											label={ `${ __( 'Remove location rule', 'alkamy-custom-types' ) } #${ ridx + 1 }` }
 											onClick={ () => setGroup( { ...group, location_rules: ( group.location_rules ?? [] ).filter( ( _, j ) => j !== ridx ) } ) }
 										/>
 									</div>
@@ -683,49 +735,48 @@ export function FieldGroupEditorScreen( { boot }: { boot: BootConfig } ) {
 
 						<aside className="alkamy-ct-workspace__aside">
 							<div className="alkamy-ct-workspace__sticky">
-								<div className="alkamy-ct-preview-card">
-									<div className="alkamy-ct-preview-card__header">
-										<span className="alkamy-ct-preview-card__eyebrow">{ __( 'Group Settings', 'alkamy-custom-types' ) }</span>
+								<div className="alkamy-ct-aside-section">
+									<div className="alkamy-ct-preview-card__header" style={ { marginBottom: 0 } }>
+										<h2 className="alkamy-ct-preview-card__eyebrow">{ __( 'Settings', 'alkamy-custom-types' ) }</h2>
 										<StatusBadge status={ group.status ?? 'active' } />
 									</div>
-									<div style={ { display: 'grid', gap: '12px' } }>
-										<SelectField
-											label={ __( 'Status', 'alkamy-custom-types' ) }
-											value={ group.status ?? 'active' }
-											options={ [
-												{ key: 'active', name: __( 'Active', 'alkamy-custom-types' ) },
-												{ key: 'paused', name: __( 'Paused', 'alkamy-custom-types' ) },
-											] }
-											onChange={ ( v ) => setGroup( { ...group, status: v as 'active' | 'paused' } ) }
-										/>
-										<SelectField
-											label={ __( 'Classic Editor Position', 'alkamy-custom-types' ) }
-											value={ group.position ?? 'normal' }
-											options={ [
-												{ key: 'normal', name: 'Normal (below content)' },
-												{ key: 'side', name: 'Sidebar' },
-												{ key: 'advanced', name: 'Advanced' },
-											] }
-											onChange={ ( v ) => setGroup( { ...group, position: v } ) }
-										/>
-										<SelectField
-											label={ __( 'Meta Box Priority', 'alkamy-custom-types' ) }
-											value={ group.priority ?? 'high' }
-											options={ [
-												{ key: 'high', name: 'High' },
-												{ key: 'core', name: 'Core' },
-												{ key: 'default', name: 'Default' },
-												{ key: 'low', name: 'Low' },
-											] }
-											onChange={ ( v ) => setGroup( { ...group, priority: v } ) }
-										/>
-										<TextareaControl
-											label={ __( 'Description', 'alkamy-custom-types' ) }
-											rows={ 3 }
-											value={ group.description ?? '' }
-											onChange={ ( v ) => setGroup( { ...group, description: v } ) }
-										/>
-									</div>
+									<SelectField
+										label={ __( 'Status', 'alkamy-custom-types' ) }
+										value={ group.status ?? 'active' }
+										options={ [
+											{ key: 'active', name: __( 'Active', 'alkamy-custom-types' ) },
+											{ key: 'paused', name: __( 'Paused', 'alkamy-custom-types' ) },
+										] }
+										onChange={ ( v ) => setGroup( { ...group, status: v as 'active' | 'paused' } ) }
+									/>
+									<SelectField
+										label={ __( 'Editor Position', 'alkamy-custom-types' ) }
+										value={ group.position ?? 'normal' }
+										options={ [
+											{ key: 'normal', name: __( 'Normal (below content)', 'alkamy-custom-types' ) },
+											{ key: 'side', name: __( 'Sidebar', 'alkamy-custom-types' ) },
+											{ key: 'advanced', name: __( 'Advanced', 'alkamy-custom-types' ) },
+										] }
+										onChange={ ( v ) => setGroup( { ...group, position: v } ) }
+									/>
+									<SelectField
+										label={ __( 'Display Priority', 'alkamy-custom-types' ) }
+										value={ group.priority ?? 'high' }
+										options={ [
+											{ key: 'high', name: __( 'High', 'alkamy-custom-types' ) },
+											{ key: 'core', name: __( 'Core', 'alkamy-custom-types' ) },
+											{ key: 'default', name: __( 'Default', 'alkamy-custom-types' ) },
+											{ key: 'low', name: __( 'Low', 'alkamy-custom-types' ) },
+										] }
+										onChange={ ( v ) => setGroup( { ...group, priority: v } ) }
+									/>
+									<TextareaControl
+										__nextHasNoMarginBottom
+										label={ __( 'Description', 'alkamy-custom-types' ) }
+										rows={ 3 }
+										value={ group.description ?? '' }
+										onChange={ ( v ) => setGroup( { ...group, description: v } ) }
+									/>
 								</div>
 							</div>
 						</aside>
@@ -733,6 +784,15 @@ export function FieldGroupEditorScreen( { boot }: { boot: BootConfig } ) {
 				) }
 			</Page>
 			<PluginFooter version={ boot.version } />
+			{ confirmOpen && (
+				<ConfirmDeleteModal
+					title={ __( 'Delete Field Group', 'alkamy-custom-types' ) }
+					message={ `${ __( 'Delete', 'alkamy-custom-types' ) } “${ group.title || group.slug }”? ${ __( 'This removes the field group from Custom Types. Saved field values remain in the database.', 'alkamy-custom-types' ) }` }
+					busy={ deleting }
+					onConfirm={ handleDelete }
+					onCancel={ () => setConfirmOpen( false ) }
+				/>
+			) }
 		</div>
 	);
 }

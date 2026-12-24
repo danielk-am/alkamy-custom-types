@@ -2,11 +2,11 @@
 	"$schema": "https://schemas.wp.org/trunk/block.json",
 	"apiVersion": 3,
 	"name": "alkamy/custom-form",
-	"version": "1.0.0",
-	"title": "Alkamy Custom Form",
+	"version": "1.2.1",
+	"title": "Alkamy Form",
 	"category": "widgets",
 	"icon": "feedback",
-	"description": "Embed a frontend form powered by Alkamy Custom Types.",
+	"description": "Display a form created with Alkamy Custom Types.",
 	"attributes": {
 		"slug": {
 			"type": "string",

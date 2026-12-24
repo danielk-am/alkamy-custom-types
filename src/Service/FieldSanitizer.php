@@ -397,7 +397,7 @@ final class FieldSanitizer {
 				}
 				if ( ! is_numeric( $value ) ) {
 					/* translators: %s: field label */
-					return new \WP_Error( 'alkamy_invalid_number', sprintf( __( '"%s" must be numeric.', 'alkamy-custom-types' ), $label ), array( 'status' => 400 ) );
+					return new \WP_Error( 'alkamy_invalid_number', sprintf( __( '"%s" must be a number.', 'alkamy-custom-types' ), $label ), array( 'status' => 400 ) );
 				}
 				$num = (float) $value;
 				if ( isset( $field['min'] ) && $num < (float) $field['min'] ) {
@@ -420,7 +420,7 @@ final class FieldSanitizer {
 				$color = sanitize_text_field( (string) $value );
 				if ( ! preg_match( '/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/', $color ) ) {
 					/* translators: %s: field label */
-					return new \WP_Error( 'alkamy_invalid_color', sprintf( __( '"%s" must be a valid hex colour.', 'alkamy-custom-types' ), $label ), array( 'status' => 400 ) );
+					return new \WP_Error( 'alkamy_invalid_color', sprintf( __( '"%s" must be a valid hex color (for example, #3858e9).', 'alkamy-custom-types' ), $label ), array( 'status' => 400 ) );
 				}
 				return $color;
 

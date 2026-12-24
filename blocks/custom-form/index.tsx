@@ -13,9 +13,9 @@ registerBlockType<BlockAttrs>( metadata.name, {
 		const blockProps = useBlockProps( {
 			style: {
 				padding: '16px',
-				border: '1px dashed #c3c4c7',
-				borderRadius: '6px',
-				background: '#f9f9f9',
+				border: '1px dashed #dbdbdb',
+				borderRadius: '4px',
+				background: '#fcfcfc',
 			},
 		} );
 
@@ -24,19 +24,21 @@ registerBlockType<BlockAttrs>( metadata.name, {
 				<InspectorControls>
 					<PanelBody title={ __( 'Form Settings', 'alkamy-custom-types' ) }>
 						<TextControl
-							label={ __( 'Form Slug', 'alkamy-custom-types' ) }
-							help={ __( 'Enter the slug of an active form from Custom Types -> Frontend Forms.', 'alkamy-custom-types' ) }
+							__next40pxDefaultSize
+							__nextHasNoMarginBottom
+							label={ __( 'Form Key', 'alkamy-custom-types' ) }
+							help={ __( 'Enter the key of an active form from Custom Types → Forms.', 'alkamy-custom-types' ) }
 							value={ attributes.slug }
 							onChange={ ( slug ) => setAttributes( { slug } ) }
 						/>
 					</PanelBody>
 				</InspectorControls>
 				<div { ...blockProps }>
-					<strong>{ __( 'Alkamy Custom Form', 'alkamy-custom-types' ) }</strong>
-					<p style={ { margin: '6px 0 0', fontSize: '13px', color: '#50575e' } }>
+					<strong>{ __( 'Alkamy Form', 'alkamy-custom-types' ) }</strong>
+					<p style={ { margin: '6px 0 0', fontSize: '13px', color: '#6e6e6e' } }>
 						{ attributes.slug
-							? `${ __( 'Rendering form:', 'alkamy-custom-types' ) } ${ attributes.slug }`
-							: __( 'Set a Form Slug in the block inspector to display a frontend form.', 'alkamy-custom-types' ) }
+							? `${ __( 'Form:', 'alkamy-custom-types' ) } ${ attributes.slug }`
+							: __( 'Enter a form key in the block settings to display a form.', 'alkamy-custom-types' ) }
 					</p>
 				</div>
 			</>

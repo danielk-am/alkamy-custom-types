@@ -91,7 +91,7 @@ final class FormRenderer {
 	public function render_block( array $attributes ): string {
 		$slug = sanitize_key( (string) ( $attributes['slug'] ?? '' ) );
 		if ( '' === $slug ) {
-			return '<div class="alkamy-form-notice">' . esc_html__( 'Select an Alkamy Form in the block settings.', 'alkamy-custom-types' ) . '</div>';
+			return '<div class="alkamy-form-notice">' . esc_html__( 'Choose a form in the block settings to display it here.', 'alkamy-custom-types' ) . '</div>';
 		}
 		return $this->render_form_html( $slug );
 	}

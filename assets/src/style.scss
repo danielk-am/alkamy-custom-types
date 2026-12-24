@@ -12,14 +12,26 @@ body.alkamy-custom-types-screen #wpbody-content {
 	min-height: calc(100vh - 32px);
 	display: flex;
 	flex-direction: column;
-	background: var(--wpds-color-background-surface-neutral-weak, #ffffff);
+	background: var(--wpds-color-background-surface-neutral, #fcfcfc);
 	color: var(--wpds-color-foreground-content-neutral, #1e1e1e);
 	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
 }
 
+/* Override unlayered wp-admin common.css rules that beat @layer wp-ui on <Page> title & subtitle. */
 .alkamy-custom-types-root h1 {
 	padding: 0;
 	margin: 0;
+	font-size: var(--wpds-typography-font-size-lg, 15px);
+	line-height: var(--wpds-typography-line-height-sm, 20px);
+	font-weight: var(--wpds-typography-font-weight-emphasis, 600);
+	color: var(--wpds-color-foreground-content-neutral, #1e1e1e);
+}
+
+.alkamy-custom-types-root [class*="__header-subtitle"] {
+	margin: 0;
+	font-size: var(--wpds-typography-font-size-md, 13px);
+	line-height: var(--wpds-typography-line-height-sm, 20px);
+	color: var(--wpds-color-foreground-content-neutral-weak, #6e6e6e);
 }
 
 .alkamy-custom-types-root li {
@@ -37,17 +49,40 @@ body.alkamy-custom-types-screen #wpbody-content {
 	flex: 1 1 auto;
 	display: flex;
 	flex-direction: column;
-	min-height: calc(100vh - 84px);
+	min-height: calc(100vh - 32px);
+	background: var(--wpds-color-background-surface-neutral-strong, #ffffff);
 }
 
-.alkamy-ct-shell > .admin-ui-page {
+/* Match both legacy .admin-ui-page and @wordpress/admin-ui@3.4+ CSS Module .admin-ui-navigable-region. */
+.alkamy-ct-shell > .admin-ui-page,
+.alkamy-ct-shell > .admin-ui-navigable-region {
 	flex: 1 1 auto;
+	display: flex;
+	flex-direction: column;
+	overflow: visible !important;
+}
+
+/* Keep <Page> header static in wp-admin so it never slides under #wpadminbar (32px). */
+.alkamy-ct-shell > .admin-ui-page > .admin-ui-page__header,
+.alkamy-ct-shell > .admin-ui-navigable-region > [class*="__header"] {
+	position: static !important;
+	background: var(--wpds-color-background-surface-neutral-strong, #ffffff);
+	border-bottom-color: var(--wpds-color-stroke-surface-neutral, #dbdbdb);
+}
+
+.alkamy-ct-shell > .admin-ui-page > .admin-ui-page__content,
+.alkamy-ct-shell > .admin-ui-navigable-region > [class*="__content"] {
+	flex: 1 1 auto;
+	display: flex;
+	flex-direction: column;
+	overflow: visible !important;
 }
 
 .alkamy-ct-header-actions {
 	display: flex;
 	align-items: center;
 	gap: 4px;
+	flex-shrink: 0;
 }
 
 .alkamy-ct-content {
@@ -56,6 +91,16 @@ body.alkamy-custom-types-screen #wpbody-content {
 
 .alkamy-ct-notice-wrap {
 	padding: 12px var(--wpds-dimension-padding-2xl, 24px) 0;
+}
+
+.alkamy-ct-spinner-wrap {
+	min-height: 180px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	color: var(--wpds-color-foreground-content-neutral-weak, #6e6e6e);
+	font-size: 13px;
 }
 
 .alkamy-ct-section-title {
@@ -67,16 +112,47 @@ body.alkamy-custom-types-screen #wpbody-content {
 
 .alkamy-ct-section-divider {
 	border: 0;
-	border-top: 1px solid var(--wpds-color-stroke-surface-neutral-weak, #e0e0e0);
+	border-top: 1px solid var(--wpds-color-stroke-surface-neutral, #dbdbdb);
 	margin: 24px 0;
 }
 
-/* Overview stat cards */
+.alkamy-ct-row-title-link {
+	font-weight: 600;
+	text-decoration: none;
+	color: var(--wpds-color-foreground-content-neutral, #1e1e1e);
+}
+
+.alkamy-ct-row-title-link:hover {
+	color: var(--wpds-color-foreground-interactive-brand, #3858e9);
+	text-decoration: underline;
+}
+
+.alkamy-ct-fieldset {
+	border: 0;
+	padding: 0;
+	margin: 0;
+}
+
+.alkamy-ct-fieldset legend {
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--wpds-color-foreground-content-neutral, #1e1e1e);
+	margin-bottom: 8px;
+	padding: 0;
+}
+
+/* Overview stat cards — deterministic 4-column desktop grid */
 .alkamy-ct-stats-grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+	grid-template-columns: repeat(4, minmax(0, 1fr));
 	gap: 12px;
 	margin-bottom: 24px;
+}
+
+@media (max-width: 960px) {
+	.alkamy-ct-stats-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
 }
 
 .alkamy-ct-stat-card {
@@ -85,9 +161,9 @@ body.alkamy-custom-types-screen #wpbody-content {
 	justify-content: space-between;
 	gap: 6px;
 	padding: 16px;
-	border: 1px solid var(--wpds-color-stroke-surface-neutral-weak, #e0e0e0);
-	border-radius: 6px;
-	background: var(--wpds-color-background-surface-neutral, #ffffff);
+	border: 1px solid var(--wpds-color-stroke-surface-neutral, #dbdbdb);
+	border-radius: var(--wpds-border-radius-md, 4px);
+	background: var(--wpds-color-background-surface-neutral-strong, #ffffff);
 	text-decoration: none;
 	color: inherit;
 	transition: border-color 120ms ease, box-shadow 120ms ease;
@@ -102,44 +178,87 @@ body.alkamy-custom-types-screen #wpbody-content {
 .alkamy-ct-stat-card__label {
 	font-size: 12px;
 	font-weight: 500;
-	color: var(--wpds-color-foreground-content-neutral-weak, #757575);
+	color: var(--wpds-color-foreground-content-neutral-weak, #6e6e6e);
 }
 
 .alkamy-ct-stat-card__value {
-	font-size: 26px;
+	font-size: 24px;
 	font-weight: 600;
 	line-height: 1.2;
+	font-variant-numeric: tabular-nums;
 	color: var(--wpds-color-foreground-content-neutral, #1e1e1e);
 }
 
-/* Blueprint starter cards */
+/* Calm hairline-divided record browser list on Overview */
+.alkamy-ct-browse-list {
+	border-top: 1px solid var(--wpds-color-stroke-surface-neutral, #dbdbdb);
+	margin-bottom: 24px;
+}
+
+.alkamy-ct-browse-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 10px 0;
+	border-bottom: 1px solid var(--wpds-color-stroke-surface-neutral-weak, #f0f0f0);
+}
+
+.alkamy-ct-browse-row__info {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+	min-width: 0;
+}
+
+.alkamy-ct-browse-row__title {
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--wpds-color-foreground-content-neutral, #1e1e1e);
+}
+
+/* Starter Blueprints — balanced 2x2 grid */
 .alkamy-ct-blueprint-grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+	grid-template-columns: repeat(2, minmax(0, 1fr));
 	gap: 16px;
+}
+
+@media (max-width: 820px) {
+	.alkamy-ct-blueprint-grid {
+		grid-template-columns: 1fr;
+	}
 }
 
 .alkamy-ct-blueprint-card {
 	display: flex;
 	flex-direction: column;
 	justify-content: space-between;
-	gap: 12px;
+	gap: 14px;
 	padding: 16px;
-	border: 1px solid var(--wpds-color-stroke-surface-neutral-weak, #e0e0e0);
-	border-radius: 6px;
-	background: var(--wpds-color-background-surface-neutral, #ffffff);
+	border: 1px solid var(--wpds-color-stroke-surface-neutral, #dbdbdb);
+	border-radius: var(--wpds-border-radius-md, 4px);
+	background: var(--wpds-color-background-surface-neutral-strong, #ffffff);
 }
 
 .alkamy-ct-blueprint-card h3 {
 	margin: 0 0 6px;
 	font-size: 14px;
 	font-weight: 600;
+	color: var(--wpds-color-foreground-content-neutral, #1e1e1e);
 }
 
 .alkamy-ct-blueprint-card p {
 	margin: 0 0 10px;
 	font-size: 13px;
-	color: var(--wpds-color-foreground-content-neutral-weak, #646970);
+	line-height: 1.5;
+	color: var(--wpds-color-foreground-content-neutral-weak, #6e6e6e);
+}
+
+.alkamy-ct-blueprint-card__actions {
+	margin-top: auto;
+	padding-top: 4px;
 }
 
 .alkamy-ct-pill-list {
@@ -155,7 +274,9 @@ body.alkamy-custom-types-screen #wpbody-content {
 	border-radius: 999px;
 	font-size: 11px;
 	font-weight: 500;
-	background: var(--wpds-color-background-surface-neutral-strong, #f0f0f0);
+	white-space: nowrap;
+	background: var(--wpds-color-background-surface-neutral-weak, #f3f3f3);
+	border: 1px solid var(--wpds-color-stroke-surface-neutral-weak, #e8e8e8);
 	color: var(--wpds-color-foreground-content-neutral, #1e1e1e);
 }
 
@@ -164,10 +285,10 @@ body.alkamy-custom-types-screen #wpbody-content {
 	display: inline-flex;
 	align-items: center;
 	padding: 2px 8px;
-	border-radius: 4px;
+	border-radius: var(--wpds-border-radius-sm, 2px);
 	font-size: 11px;
 	font-weight: 600;
-	text-transform: capitalize;
+	white-space: nowrap;
 }
 
 .alkamy-ct-badge--success {
@@ -181,8 +302,25 @@ body.alkamy-custom-types-screen #wpbody-content {
 }
 
 .alkamy-ct-badge--neutral {
-	background: #f0f0f1;
-	color: #50575e;
+	background: var(--wpds-color-background-surface-neutral-weak, #f3f3f3);
+	color: var(--wpds-color-foreground-content-neutral-weak, #50575e);
+}
+
+/* DataViews empty state */
+.alkamy-ct-dataviews-empty {
+	padding: 40px 24px;
+	text-align: center;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 12px;
+	color: var(--wpds-color-foreground-content-neutral-weak, #6e6e6e);
+	font-size: 13px;
+}
+
+.alkamy-ct-dataviews-empty p {
+	margin: 0;
+	max-width: 420px;
 }
 
 /* Modal layouts */
@@ -194,22 +332,55 @@ body.alkamy-custom-types-screen #wpbody-content {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
 	gap: 14px;
+	align-items: start;
+}
+
+.alkamy-ct-form-grid > * {
+	min-width: 0;
 }
 
 .alkamy-ct-form-grid--full {
 	grid-column: 1 / -1;
+	min-width: 0;
 }
 
 .alkamy-ct-builder-row {
 	display: grid;
-	grid-template-columns: 1.2fr 1.2fr 1.1fr auto;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.35fr) auto;
 	gap: 10px;
 	align-items: end;
 	padding: 12px;
-	border: 1px solid var(--wpds-color-stroke-surface-neutral-weak, #e0e0e0);
-	border-radius: 6px;
+	border: 1px solid var(--wpds-color-stroke-surface-neutral, #dbdbdb);
+	border-radius: var(--wpds-border-radius-md, 4px);
 	background: var(--wpds-color-background-surface-neutral, #fcfcfc);
 	margin-bottom: 10px;
+	min-width: 0;
+}
+
+.alkamy-ct-builder-row > * {
+	min-width: 0;
+}
+
+/* Keep single-line CustomSelectControl triggers inside builder rows */
+.alkamy-ct-builder-row .components-custom-select-control__button,
+.alkamy-ct-builder-row button[role="combobox"] {
+	display: block !important;
+	width: 100%;
+	white-space: nowrap !important;
+	overflow: hidden !important;
+	text-overflow: ellipsis !important;
+	text-align: left;
+	padding-right: 28px !important;
+}
+
+/* Flatten nested builder rows inside expanded accordion items (avoid 3-layer card soup) */
+.alkamy-ct-field-item__body .alkamy-ct-builder-row {
+	border: 0;
+	border-bottom: 1px solid var(--wpds-color-stroke-surface-neutral-weak, #e8e8e8);
+	border-radius: 0;
+	background: transparent;
+	padding: 10px 0;
+	margin-bottom: 6px;
 }
 
 .alkamy-ct-builder-subrow {
@@ -219,7 +390,7 @@ body.alkamy-custom-types-screen #wpbody-content {
 	gap: 14px;
 	align-items: center;
 	padding-top: 8px;
-	border-top: 1px solid #eeeeee;
+	border-top: 1px solid var(--wpds-color-stroke-surface-neutral-weak, #f0f0f0);
 }
 
 .alkamy-ct-modal-footer {
@@ -228,15 +399,15 @@ body.alkamy-custom-types-screen #wpbody-content {
 	gap: 8px;
 	margin-top: 20px;
 	padding-top: 14px;
-	border-top: 1px solid var(--wpds-color-stroke-surface-neutral-weak, #e0e0e0);
+	border-top: 1px solid var(--wpds-color-stroke-surface-neutral, #dbdbdb);
 }
 
 .alkamy-ct-tabs-bar {
 	display: flex;
 	gap: 16px;
 	padding: 0 var(--wpds-dimension-padding-2xl, 24px);
-	border-bottom: 1px solid var(--wpds-color-stroke-surface-neutral-weak, #e0e0e0);
-	background: var(--wpds-color-background-surface-neutral, #ffffff);
+	border-bottom: 1px solid var(--wpds-color-stroke-surface-neutral, #dbdbdb);
+	background: var(--wpds-color-background-surface-neutral-strong, #ffffff);
 }
 
 .alkamy-ct-tab-btn {
@@ -247,22 +418,26 @@ body.alkamy-custom-types-screen #wpbody-content {
 	padding: 10px 4px;
 	font-size: 13px;
 	font-weight: 500;
-	color: #50575e;
+	color: var(--wpds-color-foreground-content-neutral-weak, #6e6e6e);
 	cursor: pointer;
+}
+
+.alkamy-ct-tab-btn:hover {
+	color: var(--wpds-color-foreground-content-neutral, #1e1e1e);
 }
 
 .alkamy-ct-tab-btn.is-active {
 	border-bottom-color: var(--wpds-color-stroke-interactive-brand, #3858e9);
-	color: #1e1e1e;
+	color: var(--wpds-color-foreground-content-neutral, #1e1e1e);
 	font-weight: 600;
 }
 
 .alkamy-ct-code {
 	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 	font-size: 12px;
-	background: #f6f7f7;
+	background: var(--wpds-color-background-surface-neutral-weak, #f3f3f3);
 	padding: 2px 6px;
-	border-radius: 4px;
+	border-radius: var(--wpds-border-radius-sm, 2px);
 }
 
 .alkamy-ct-code--block {
@@ -273,57 +448,70 @@ body.alkamy-custom-types-screen #wpbody-content {
 
 .alkamy-ct-muted {
 	font-size: 12px;
-	color: var(--wpds-color-foreground-content-neutral-weak, #646970);
+	line-height: 1.5;
+	color: var(--wpds-color-foreground-content-neutral-weak, #6e6e6e);
 }
 
-/* 2-Column Workspace inside wp-admin (AGENTS.md standard: static header, overflow visible, stretch + sticky right sidebar) */
-.alkamy-ct-shell--two-col .admin-ui-page__header {
-	position: static !important;
-}
-
-.alkamy-ct-shell--two-col .admin-ui-page,
-.alkamy-ct-shell--two-col .admin-ui-page__content {
-	overflow: visible !important;
-}
-
+/* 2-Column Workspace inside wp-admin */
 .alkamy-ct-breadcrumbs {
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	font-size: 15px;
-	line-height: 20px;
+	min-width: 0;
+	font-size: var(--wpds-typography-font-size-lg, 15px);
+	line-height: var(--wpds-typography-line-height-sm, 20px);
 }
 
 .alkamy-ct-breadcrumbs a {
-	color: var(--wpds-color-foreground-content-neutral-weak, #646970);
+	color: var(--wpds-color-foreground-content-neutral-weak, #6e6e6e);
 	text-decoration: none;
 	font-weight: 400;
+	white-space: nowrap;
 }
 
 .alkamy-ct-breadcrumbs a:hover {
 	color: var(--wpds-color-foreground-interactive-brand, #3858e9);
 }
 
+.alkamy-ct-breadcrumbs span[aria-hidden="true"] {
+	color: var(--wpds-color-foreground-content-neutral-weak, #6e6e6e);
+}
+
 .alkamy-ct-breadcrumbs h1 {
-	font-size: 15px;
-	line-height: 20px;
-	font-weight: 600;
+	font-size: var(--wpds-typography-font-size-lg, 15px);
+	line-height: var(--wpds-typography-line-height-sm, 20px);
+	font-weight: var(--wpds-typography-font-weight-emphasis, 600);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .alkamy-ct-workspace {
 	display: grid;
-	grid-template-columns: minmax(0, 1.35fr) minmax(340px, 0.95fr);
+	grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
 	align-items: stretch;
 	flex: 1 1 auto;
 }
 
+.alkamy-ct-workspace--preview {
+	grid-template-columns: minmax(0, 1fr) minmax(360px, 440px);
+}
+
 .alkamy-ct-workspace__main {
+	min-width: 0;
 	padding: 20px var(--wpds-dimension-padding-2xl, 24px) 32px;
+	background: var(--wpds-color-background-surface-neutral-strong, #ffffff);
+}
+
+.alkamy-ct-workspace__main > * {
+	max-width: 780px;
+	min-width: 0;
 }
 
 .alkamy-ct-workspace__aside {
-	border-left: 1px solid var(--wpds-color-stroke-surface-neutral-weak, #e0e0e0);
-	background: var(--wpds-color-background-surface-neutral, #f9f9fa);
+	min-width: 0;
+	border-left: 1px solid var(--wpds-color-stroke-surface-neutral, #dbdbdb);
+	background: var(--wpds-color-background-surface-neutral, #fcfcfc);
 	padding: 20px var(--wpds-dimension-padding-2xl, 24px) 32px;
 }
 
@@ -334,13 +522,24 @@ body.alkamy-custom-types-screen #wpbody-content {
 	gap: 16px;
 }
 
+.alkamy-ct-aside-section {
+	display: grid;
+	gap: 12px;
+}
+
+.alkamy-ct-aside-section + .alkamy-ct-aside-section {
+	padding-top: 16px;
+	border-top: 1px solid var(--wpds-color-stroke-surface-neutral, #dbdbdb);
+}
+
 @media (max-width: 1080px) {
-	.alkamy-ct-workspace {
+	.alkamy-ct-workspace,
+	.alkamy-ct-workspace--preview {
 		grid-template-columns: 1fr;
 	}
 	.alkamy-ct-workspace__aside {
 		border-left: 0;
-		border-top: 1px solid var(--wpds-color-stroke-surface-neutral-weak, #e0e0e0);
+		border-top: 1px solid var(--wpds-color-stroke-surface-neutral, #dbdbdb);
 	}
 	.alkamy-ct-workspace__sticky {
 		position: static;
@@ -354,6 +553,10 @@ body.alkamy-custom-types-screen #wpbody-content {
 	justify-content: space-between;
 	gap: 10px;
 	margin-bottom: 12px;
+}
+
+.alkamy-ct-section-head .alkamy-ct-section-title {
+	margin-bottom: 0;
 }
 
 .alkamy-ct-quick-add {
@@ -370,26 +573,34 @@ body.alkamy-custom-types-screen #wpbody-content {
 
 .alkamy-ct-empty-box {
 	padding: 20px;
-	border: 1px dashed var(--wpds-color-stroke-surface-neutral-weak, #c3c4c7);
-	border-radius: 6px;
+	border: 1px dashed var(--wpds-color-stroke-surface-neutral, #dbdbdb);
+	border-radius: var(--wpds-border-radius-md, 4px);
 	font-size: 13px;
-	color: var(--wpds-color-foreground-content-neutral-weak, #646970);
+	color: var(--wpds-color-foreground-content-neutral-weak, #6e6e6e);
 	text-align: center;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 10px;
 }
 
 .alkamy-ct-field-stack {
 	display: grid;
 	gap: 8px;
+	min-width: 0;
 }
 
 .alkamy-ct-field-item {
-	border: 1px solid var(--wpds-color-stroke-surface-neutral-weak, #e0e0e0);
-	border-radius: 6px;
-	background: #ffffff;
+	border: 1px solid var(--wpds-color-stroke-surface-neutral, #dbdbdb);
+	border-radius: var(--wpds-border-radius-md, 4px);
+	background: var(--wpds-color-background-surface-neutral-strong, #ffffff);
+	min-width: 0;
+	max-width: 100%;
 }
 
 .alkamy-ct-field-item.is-hidden {
-	opacity: 0.6;
+	border-style: dashed;
+	background: var(--wpds-color-background-surface-neutral, #fcfcfc);
 }
 
 .alkamy-ct-field-item__bar {
@@ -398,6 +609,7 @@ body.alkamy-custom-types-screen #wpbody-content {
 	justify-content: space-between;
 	gap: 8px;
 	padding: 8px 10px;
+	min-width: 0;
 }
 
 .alkamy-ct-field-item__summary {
@@ -405,36 +617,56 @@ body.alkamy-custom-types-screen #wpbody-content {
 	border: 0;
 	background: transparent;
 	display: flex;
-	flex-wrap: wrap;
+	flex-wrap: nowrap;
 	align-items: center;
 	gap: 6px;
 	text-align: left;
-	cursor: pointer;
 	padding: 2px 0;
 	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
 	font-size: 13px;
 	color: inherit;
+}
+
+button.alkamy-ct-field-item__summary {
+	cursor: pointer;
+}
+
+.alkamy-ct-field-item__label {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.alkamy-ct-field-item__chevron {
+	display: inline-flex;
+	align-items: center;
+	color: var(--wpds-color-foreground-content-neutral-weak, #6e6e6e);
+	flex-shrink: 0;
 }
 
 .alkamy-ct-field-item__controls {
 	display: flex;
 	align-items: center;
 	gap: 2px;
+	flex-shrink: 0;
 }
 
 .alkamy-ct-field-item__body {
-	padding: 12px 14px 14px;
-	border-top: 1px solid #eeeeee;
-	background: #fcfcfc;
+	padding: 14px;
+	border-top: 1px solid var(--wpds-color-stroke-surface-neutral-weak, #f0f0f0);
+	background: var(--wpds-color-background-surface-neutral, #fcfcfc);
+	min-width: 0;
 }
 
-/* Live Frontend Preview card */
+/* Live visual preview frames (Forms, SQL DDL, Admin View table preview) */
 .alkamy-ct-preview-card,
 .alkamy-ct-embed-card {
-	border: 1px solid var(--wpds-color-stroke-surface-neutral-weak, #e0e0e0);
-	border-radius: 8px;
-	background: #ffffff;
-	padding: 18px;
+	border: 1px solid var(--wpds-color-stroke-surface-neutral, #dbdbdb);
+	border-radius: var(--wpds-border-radius-lg, 8px);
+	background: var(--wpds-color-background-surface-neutral-strong, #ffffff);
+	padding: 16px;
 }
 
 .alkamy-ct-preview-card__header,
@@ -443,15 +675,16 @@ body.alkamy-custom-types-screen #wpbody-content {
 	align-items: center;
 	justify-content: space-between;
 	gap: 8px;
-	margin-bottom: 14px;
+	margin-bottom: 12px;
 }
 
 .alkamy-ct-preview-card__eyebrow {
+	margin: 0;
 	font-size: 11px;
 	font-weight: 600;
 	letter-spacing: 0.04em;
 	text-transform: uppercase;
-	color: #646970;
+	color: var(--wpds-color-foreground-content-neutral-weak, #6e6e6e);
 }
 
 .alkamy-ct-preview-form {
@@ -468,7 +701,7 @@ body.alkamy-custom-types-screen #wpbody-content {
 .alkamy-ct-preview-form__desc {
 	margin: -6px 0 0;
 	font-size: 13px;
-	color: #50575e;
+	color: var(--wpds-color-foreground-content-neutral-weak, #6e6e6e);
 }
 
 .alkamy-ct-preview-grid {
@@ -493,7 +726,7 @@ body.alkamy-custom-types-screen #wpbody-content {
 .alkamy-ct-preview-field label {
 	font-size: 12px;
 	font-weight: 600;
-	color: #1e1e1e;
+	color: var(--wpds-color-foreground-content-neutral, #1e1e1e);
 }
 
 .alkamy-ct-preview-field input[type="text"],
@@ -505,16 +738,16 @@ body.alkamy-custom-types-screen #wpbody-content {
 .alkamy-ct-preview-field textarea {
 	width: 100%;
 	padding: 7px 10px;
-	border: 1px solid #d4d4d8;
-	border-radius: 5px;
-	background: #ffffff;
+	border: 1px solid var(--wpds-color-stroke-surface-neutral, #dbdbdb);
+	border-radius: var(--wpds-border-radius-md, 4px);
+	background: var(--wpds-color-background-surface-neutral-strong, #ffffff);
 	font-size: 13px;
 	box-sizing: border-box;
 }
 
 .alkamy-ct-preview-field small {
 	font-size: 11px;
-	color: #646970;
+	color: var(--wpds-color-foreground-content-neutral-weak, #6e6e6e);
 }
 
 .alkamy-ct-preview-checkbox {
@@ -526,10 +759,10 @@ body.alkamy-custom-types-screen #wpbody-content {
 
 .alkamy-ct-preview-empty {
 	padding: 18px;
-	border: 1px dashed #dcdcde;
-	border-radius: 6px;
+	border: 1px dashed var(--wpds-color-stroke-surface-neutral, #dbdbdb);
+	border-radius: var(--wpds-border-radius-md, 4px);
 	font-size: 12px;
-	color: #646970;
+	color: var(--wpds-color-foreground-content-neutral-weak, #6e6e6e);
 	text-align: center;
 }
 
@@ -537,9 +770,9 @@ body.alkamy-custom-types-screen #wpbody-content {
 	justify-self: start;
 	padding: 8px 16px;
 	border: 0;
-	border-radius: 6px;
-	background: #18181b;
-	color: #ffffff;
+	border-radius: var(--wpds-border-radius-md, 4px);
+	background: var(--wpds-color-foreground-content-neutral, #1e1e1e);
+	color: var(--wpds-color-background-surface-neutral-strong, #ffffff);
 	font-size: 13px;
 	font-weight: 600;
 	cursor: pointer;
@@ -551,7 +784,7 @@ body.alkamy-custom-types-screen #wpbody-content {
 	justify-content: space-between;
 	gap: 8px;
 	padding: 10px 12px;
-	border-radius: 6px;
+	border-radius: var(--wpds-border-radius-md, 4px);
 	background: #e7f6ec;
 	color: #116329;
 	font-size: 12px;
@@ -567,18 +800,18 @@ body.alkamy-custom-types-screen #wpbody-content {
 	cursor: pointer;
 }
 
-/* ACF-style Advanced Configuration panels & editor helpers */
+/* Progressive-disclosure Advanced Settings panels & editor helpers */
 .alkamy-ct-adv-panel {
 	margin-top: 14px;
-	border: 1px solid var(--wpds-color-stroke-surface-neutral-weak, #e0e0e0);
-	border-radius: 6px;
-	background: #ffffff;
+	border: 1px solid var(--wpds-color-stroke-surface-neutral, #dbdbdb);
+	border-radius: var(--wpds-border-radius-md, 4px);
+	background: var(--wpds-color-background-surface-neutral-strong, #ffffff);
 	overflow: hidden;
 }
 
 .alkamy-ct-tabs-bar--inline {
 	padding: 0 14px;
-	background: #fcfcfc;
+	background: var(--wpds-color-background-surface-neutral, #fcfcfc);
 }
 
 .alkamy-ct-adv-body {
@@ -596,7 +829,7 @@ body.alkamy-custom-types-screen #wpbody-content {
 	font-weight: 600;
 	text-transform: uppercase;
 	letter-spacing: 0.03em;
-	color: #646970;
+	color: var(--wpds-color-foreground-content-neutral-weak, #6e6e6e);
 	margin-top: 8px;
 }
 
@@ -617,16 +850,17 @@ body.alkamy-custom-types-screen #wpbody-content {
 	width: 20px;
 	height: 20px;
 	border-radius: 999px;
-	background: #f0f0f1;
-	color: #50575e;
+	background: var(--wpds-color-background-surface-neutral-weak, #f3f3f3);
+	color: var(--wpds-color-foreground-content-neutral-weak, #50575e);
 	font-size: 11px;
 	font-weight: 600;
+	flex-shrink: 0;
 }
 
 .alkamy-ct-sql-pre {
 	margin: 0;
 	padding: 12px;
-	border-radius: 6px;
+	border-radius: var(--wpds-border-radius-md, 4px);
 	background: #18181b;
 	color: #e4e4e7;
 	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -637,8 +871,8 @@ body.alkamy-custom-types-screen #wpbody-content {
 }
 
 .alkamy-ct-view-preview-table {
-	border: 1px solid #e0e0e0;
-	border-radius: 6px;
+	border: 1px solid var(--wpds-color-stroke-surface-neutral, #dbdbdb);
+	border-radius: var(--wpds-border-radius-md, 4px);
 	overflow-x: auto;
 	font-size: 12px;
 }
@@ -652,9 +886,9 @@ body.alkamy-custom-types-screen #wpbody-content {
 }
 
 .alkamy-ct-view-preview-head {
-	background: #f6f7f7;
+	background: var(--wpds-color-background-surface-neutral-weak, #f3f3f3);
 	font-weight: 600;
-	border-bottom: 1px solid #e0e0e0;
+	border-bottom: 1px solid var(--wpds-color-stroke-surface-neutral, #dbdbdb);
 }
 
 .alkamy-ct-view-preview-head span,
@@ -662,17 +896,36 @@ body.alkamy-custom-types-screen #wpbody-content {
 	min-width: 84px;
 }
 
+/* Visible keyboard focus rings on custom interactive controls */
+.alkamy-ct-tab-btn:focus-visible,
+button.alkamy-ct-field-item__summary:focus-visible,
+.alkamy-ct-stat-card:focus-visible,
+.alkamy-ct-breadcrumbs a:focus-visible,
+.alkamy-ct-row-title-link:focus-visible,
+.alkamy-ct-preview-submit:focus-visible,
+.alkamy-ct-preview-reset:focus-visible {
+	outline: var(--wpds-border-width-focus, 2px) solid var(--wpds-color-stroke-focus, #3858e9);
+	outline-offset: 2px;
+	border-radius: var(--wpds-border-radius-sm, 2px);
+}
+
 /* Quiet Alkamy branded footer pinned above #wpfooter */
 .alkamy-ct-footer {
 	margin-top: auto;
 	padding: 12px var(--wpds-dimension-padding-2xl, 24px);
-	border-top: 1px solid var(--wpds-color-stroke-surface-neutral-weak, #e0e0e0);
+	border-top: 1px solid var(--wpds-color-stroke-surface-neutral, #dbdbdb);
 	background: var(--wpds-color-background-surface-neutral, #fcfcfc);
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
 	font-size: 12px;
-	color: var(--wpds-color-foreground-content-neutral-weak, #757575);
+	color: var(--wpds-color-foreground-content-neutral-weak, #6e6e6e);
+}
+
+.alkamy-ct-footer--compact {
+	margin-top: 14px;
+	padding: 10px 0 0;
+	background: transparent;
 }
 
 .alkamy-ct-footer__brand {
@@ -688,7 +941,7 @@ body.alkamy-custom-types-screen #wpbody-content {
 .alkamy-ct-footer__divider {
 	width: 1px;
 	height: 12px;
-	background: var(--wpds-color-stroke-surface-neutral-weak, #dcdcde);
+	background: var(--wpds-color-stroke-surface-neutral, #dbdbdb);
 }
 
 .alkamy-ct-footer__plugin {

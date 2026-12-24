@@ -95,7 +95,7 @@ final class AbilitiesRegistrar {
 			self::CATEGORY,
 			array(
 				'label'       => __( 'Alkamy Custom Types', 'alkamy-custom-types' ),
-				'description' => __( 'Inspect and manage custom post types, custom fields, HPOS custom tables, DataViews, and frontend forms.', 'alkamy-custom-types' ),
+				'description' => __( 'Inspect and manage custom post types, custom fields, custom tables, admin views, and forms.', 'alkamy-custom-types' ),
 			)
 		);
 	}
@@ -116,7 +116,7 @@ final class AbilitiesRegistrar {
 			self::CATEGORY . '/export-blueprint',
 			array(
 				'label'               => __( 'Export Custom Types Blueprint', 'alkamy-custom-types' ),
-				'description'         => __( 'Returns the full Alkamy Custom Types schema blueprint (post types, taxonomies, field groups, custom tables, views, forms).', 'alkamy-custom-types' ),
+				'description'         => __( 'Returns the full Alkamy Custom Types blueprint (post types, taxonomies, field groups, custom tables, admin views, forms).', 'alkamy-custom-types' ),
 				'category'            => self::CATEGORY,
 				'input_schema'        => array(
 					'type'                 => 'object',
@@ -143,8 +143,8 @@ final class AbilitiesRegistrar {
 		wp_register_ability(
 			self::CATEGORY . '/list-tables',
 			array(
-				'label'               => __( 'List Custom Entity Tables', 'alkamy-custom-types' ),
-				'description'         => __( 'Lists all defined HPOS custom entity tables and their typed column schemas.', 'alkamy-custom-types' ),
+				'label'               => __( 'List Custom Tables', 'alkamy-custom-types' ),
+				'description'         => __( 'Lists all custom tables and their column definitions.', 'alkamy-custom-types' ),
 				'category'            => self::CATEGORY,
 				'input_schema'        => array(
 					'type'                 => 'object',
@@ -205,7 +205,11 @@ final class AbilitiesRegistrar {
 					__( 'List %s Records', 'alkamy-custom-types' ),
 					$label
 				),
-				'description'         => sprintf( 'List and search %s records with pagination.', $label ),
+				'description'         => sprintf(
+					/* translators: %s: entity plural label */
+					__( 'List and search %s records with pagination.', 'alkamy-custom-types' ),
+					$label
+				),
 				'category'            => self::CATEGORY,
 				'input_schema'        => array(
 					'type'                 => 'object',
@@ -249,7 +253,11 @@ final class AbilitiesRegistrar {
 					__( 'Create %s Record', 'alkamy-custom-types' ),
 					$label
 				),
-				'description'         => sprintf( 'Create a new %s record through the validated Alkamy service layer.', $label ),
+				'description'         => sprintf(
+					/* translators: %s: entity plural label */
+					__( 'Create a new %s record.', 'alkamy-custom-types' ),
+					$label
+				),
 				'category'            => self::CATEGORY,
 				'input_schema'        => array(
 					'type'                 => 'object',

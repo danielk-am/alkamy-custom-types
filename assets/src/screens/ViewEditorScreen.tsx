@@ -16,7 +16,7 @@ import { arrowDown, arrowUp, moreVertical } from '@wordpress/icons';
 import { apiDelete, apiGet, apiPost, apiPut } from '../api';
 import type { BootConfig, EditorContextPayload, SavedViewItem } from '../types';
 import { PluginFooter } from '../components/PluginFooter';
-import { SelectField, type SelectOption } from '../components/SelectField';
+import { ConfirmDeleteModal, SelectField, type SelectOption } from '../components/SelectField';
 
 interface TargetFieldOption {
 	key: string;
@@ -34,6 +34,16 @@ const EMPTY_VIEW: Partial<SavedViewItem> = {
 	view_config: { per_page: 20, sort_field: 'updated_gmt', sort_direction: 'desc' },
 };
 
+function formatLayout( layout: string ): string {
+	if ( layout === 'grid' ) {
+		return __( 'Grid', 'alkamy-custom-types' );
+	}
+	if ( layout === 'list' ) {
+		return __( 'List', 'alkamy-custom-types' );
+	}
+	return __( 'Table', 'alkamy-custom-types' );
+}
+
 export function ViewEditorScreen( { boot }: { boot: BootConfig } ) {
 	const initialId = boot.entityId ?? 0;
 	const [ itemId, setItemId ] = useState<number>( initialId );
@@ -42,6 +52,8 @@ export function ViewEditorScreen( { boot }: { boot: BootConfig } ) {
 	const [ targetFields, setTargetFields ] = useState<TargetFieldOption[]>( [] );
 	const [ loading, setLoading ] = useState( true );
 	const [ saving, setSaving ] = useState( false );
+	const [ deleting, setDeleting ] = useState( false );
+	const [ confirmOpen, setConfirmOpen ] = useState( false );
 	const [ notice, setNotice ] = useState<{ status: 'success' | 'error'; message: string } | null>( null );
 
 	useEffect( () => {
@@ -62,7 +74,7 @@ export function ViewEditorScreen( { boot }: { boot: BootConfig } ) {
 				}
 			} catch ( err: unknown ) {
 				if ( ! cancelled ) {
-					setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Failed to load DataView preset.', 'alkamy-custom-types' ) } );
+					setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Could not load admin view.', 'alkamy-custom-types' ) } );
 				}
 			} finally {
 				if ( ! cancelled ) {
@@ -76,7 +88,7 @@ export function ViewEditorScreen( { boot }: { boot: BootConfig } ) {
 		};
 	}, [ initialId ] );
 
-	// Auto-fetch real columns/fields whenever target_kind or target_slug changes.
+	// Auto-fetch columns/fields whenever content source changes.
 	useEffect( () => {
 		const kind = preset.target_kind ?? 'post_type';
 		const slug = preset.target_slug ?? '';
@@ -91,14 +103,14 @@ export function ViewEditorScreen( { boot }: { boot: BootConfig } ) {
 					return;
 				}
 				const base: TargetFieldOption[] = kind === 'post_type'
-					? [ { key: 'title', label: 'Title' }, { key: 'status', label: 'Status' } ]
-					: [ { key: 'id', label: 'ID' }, { key: 'status', label: 'Status' } ];
+					? [ { key: 'title', label: __( 'Title', 'alkamy-custom-types' ) }, { key: 'status', label: __( 'Status', 'alkamy-custom-types' ) } ]
+					: [ { key: 'id', label: __( 'ID', 'alkamy-custom-types' ) }, { key: 'status', label: __( 'Status', 'alkamy-custom-types' ) } ];
 				const dynamic = ( res.fields ?? [] ).map( ( f ) => ( { key: f.name, label: f.label || f.name } ) );
-				setTargetFields( [ ...base, ...dynamic, { key: 'updated_gmt', label: 'Updated (UTC)' } ] );
+				setTargetFields( [ ...base, ...dynamic, { key: 'updated_gmt', label: __( 'Updated (UTC)', 'alkamy-custom-types' ) } ] );
 			} )
 			.catch( () => {
 				if ( ! cancelled ) {
-					setTargetFields( [ { key: 'title', label: 'Title' }, { key: 'status', label: 'Status' }, { key: 'updated_gmt', label: 'Updated (UTC)' } ] );
+					setTargetFields( [ { key: 'title', label: __( 'Title', 'alkamy-custom-types' ) }, { key: 'status', label: __( 'Status', 'alkamy-custom-types' ) }, { key: 'updated_gmt', label: __( 'Updated (UTC)', 'alkamy-custom-types' ) } ] );
 				}
 			} );
 		return () => {
@@ -139,16 +151,16 @@ export function ViewEditorScreen( { boot }: { boot: BootConfig } ) {
 			if ( itemId > 0 ) {
 				const updated = await apiPut<SavedViewItem>( `/views/${ itemId }`, preset as Record<string, unknown> );
 				setPreset( updated );
-				setNotice( { status: 'success', message: __( 'DataView preset saved.', 'alkamy-custom-types' ) } );
+				setNotice( { status: 'success', message: __( 'Admin view saved.', 'alkamy-custom-types' ) } );
 			} else {
 				const created = await apiPost<SavedViewItem>( '/views', preset as Record<string, unknown> );
 				setItemId( created.id );
 				setPreset( created );
 				window.history.replaceState( null, '', `${ boot.urls.viewEditor }&id=${ created.id }` );
-				setNotice( { status: 'success', message: __( 'DataView preset created.', 'alkamy-custom-types' ) } );
+				setNotice( { status: 'success', message: __( 'Admin view created.', 'alkamy-custom-types' ) } );
 			}
 		} catch ( err: unknown ) {
-			setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Could not save DataView preset.', 'alkamy-custom-types' ) } );
+			setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Could not save admin view.', 'alkamy-custom-types' ) } );
 		} finally {
 			setSaving( false );
 		}
@@ -158,43 +170,52 @@ export function ViewEditorScreen( { boot }: { boot: BootConfig } ) {
 		if ( itemId <= 0 ) {
 			return;
 		}
-		await apiDelete( `/views/${ itemId }` );
-		window.location.href = boot.urls.views;
+		setDeleting( true );
+		try {
+			await apiDelete( `/views/${ itemId }` );
+			window.location.href = boot.urls.views;
+		} catch ( err: unknown ) {
+			setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Could not delete admin view.', 'alkamy-custom-types' ) } );
+			setDeleting( false );
+			setConfirmOpen( false );
+		}
 	};
 
 	const labelFor = ( key: string ) => targetFields.find( ( f ) => f.key === key )?.label ?? key;
+	const heading = preset.title || ( itemId > 0 ? __( 'Edit Admin View', 'alkamy-custom-types' ) : __( 'New Admin View', 'alkamy-custom-types' ) );
 
 	return (
 		<div className="alkamy-ct-shell alkamy-ct-shell--two-col">
 			<Page
+				ariaLabel={ heading }
 				breadcrumbs={
 					<nav className="alkamy-ct-breadcrumbs" aria-label={ __( 'Breadcrumb', 'alkamy-custom-types' ) }>
-						<a href={ boot.urls.views }>{ __( 'DataViews', 'alkamy-custom-types' ) }</a>
+						<a href={ boot.urls.views }>{ __( 'Admin Views', 'alkamy-custom-types' ) }</a>
 						<span aria-hidden="true">/</span>
-						<h1>{ preset.title || ( itemId > 0 ? __( 'Edit DataView Preset', 'alkamy-custom-types' ) : __( 'New DataView Preset', 'alkamy-custom-types' ) ) }</h1>
+						<h1>{ heading }</h1>
 					</nav>
 				}
-				subTitle={ __( 'Pick a Post Type or Custom Table, choose and order visible columns, and preview the live DataView layout.', 'alkamy-custom-types' ) }
+				subTitle={ __( 'Choose a content source, select visible columns, and set the default layout.', 'alkamy-custom-types' ) }
 				actions={
 					<div className="alkamy-ct-header-actions">
 						<Button variant="primary" size="compact" isBusy={ saving } onClick={ handleSave }>
 							{ __( 'Save Changes', 'alkamy-custom-types' ) }
 						</Button>
-						<DropdownMenu icon={ moreVertical } label={ __( 'DataView actions', 'alkamy-custom-types' ) } toggleProps={ { size: 'compact' } }>
+						<DropdownMenu icon={ moreVertical } label={ __( 'Admin view actions', 'alkamy-custom-types' ) } toggleProps={ { size: 'compact' } }>
 							{ ( { onClose } ) => (
 								<>
 									<MenuGroup>
 										{ preset.target_slug && (
 											<MenuItem href={ `${ boot.recordsUrl }&kind=${ encodeURIComponent( preset.target_kind ?? 'post_type' ) }&target=${ encodeURIComponent( preset.target_slug ) }` }>
-												{ __( 'Launch Live DataView', 'alkamy-custom-types' ) }
+												{ __( 'Open view', 'alkamy-custom-types' ) }
 											</MenuItem>
 										) }
-										<MenuItem href={ boot.urls.views }>{ __( 'All DataView Presets', 'alkamy-custom-types' ) }</MenuItem>
+										<MenuItem href={ boot.urls.views }>{ __( 'Back to Admin Views', 'alkamy-custom-types' ) }</MenuItem>
 									</MenuGroup>
 									{ itemId > 0 && (
 										<MenuGroup>
-											<MenuItem isDestructive onClick={ () => { onClose(); handleDelete(); } }>
-												{ __( 'Delete Preset', 'alkamy-custom-types' ) }
+											<MenuItem isDestructive onClick={ () => { onClose(); setConfirmOpen( true ); } }>
+												{ __( 'Delete Admin View', 'alkamy-custom-types' ) }
 											</MenuItem>
 										</MenuGroup>
 									) }
@@ -210,15 +231,20 @@ export function ViewEditorScreen( { boot }: { boot: BootConfig } ) {
 					</div>
 				) }
 				{ loading ? (
-					<div className="alkamy-ct-content"><Spinner /></div>
+					<div className="alkamy-ct-spinner-wrap" role="status">
+						<Spinner />
+						<span>{ __( 'Loading admin view…', 'alkamy-custom-types' ) }</span>
+					</div>
 				) : (
-					<div className="alkamy-ct-workspace">
+					<div className="alkamy-ct-workspace alkamy-ct-workspace--preview">
 						<div className="alkamy-ct-workspace__main">
 							<section className="alkamy-ct-editor-section">
-								<h2 className="alkamy-ct-section-title">{ __( 'Preset & Target', 'alkamy-custom-types' ) }</h2>
+								<h2 className="alkamy-ct-section-title">{ __( 'View Settings', 'alkamy-custom-types' ) }</h2>
 								<div className="alkamy-ct-form-grid">
 									<TextControl
-										label={ __( 'Preset Title', 'alkamy-custom-types' ) }
+										__next40pxDefaultSize
+										__nextHasNoMarginBottom
+										label={ __( 'View Title', 'alkamy-custom-types' ) }
 										value={ preset.title ?? '' }
 										onChange={ ( val ) => {
 											const autoSlug =
@@ -228,13 +254,19 @@ export function ViewEditorScreen( { boot }: { boot: BootConfig } ) {
 											setPreset( { ...preset, title: val, slug: autoSlug } );
 										} }
 									/>
-									<TextControl label={ __( 'Slug', 'alkamy-custom-types' ) } value={ preset.slug ?? '' } onChange={ ( v ) => setPreset( { ...preset, slug: v.toLowerCase().replace( /[^a-z0-9_-]/g, '' ) } ) } />
+									<TextControl
+										__next40pxDefaultSize
+										__nextHasNoMarginBottom
+										label={ __( 'View Key', 'alkamy-custom-types' ) }
+										value={ preset.slug ?? '' }
+										onChange={ ( v ) => setPreset( { ...preset, slug: v.toLowerCase().replace( /[^a-z0-9_-]/g, '' ) } ) }
+									/>
 									<SelectField
-										label={ __( 'Target Kind', 'alkamy-custom-types' ) }
+										label={ __( 'Content Source', 'alkamy-custom-types' ) }
 										value={ preset.target_kind ?? 'post_type' }
 										options={ [
-											{ key: 'post_type', name: 'Post Type (CPT / Core)' },
-											{ key: 'custom_table', name: 'HPOS Custom Table' },
+											{ key: 'post_type', name: __( 'Post Type', 'alkamy-custom-types' ) },
+											{ key: 'custom_table', name: __( 'Custom Table', 'alkamy-custom-types' ) },
 										] }
 										onChange={ ( v ) => {
 											const firstSlug = v === 'custom_table' ? ( context?.tables?.[ 0 ]?.slug ?? '' ) : ( context?.wp_post_types?.[ 0 ]?.slug ?? 'post' );
@@ -242,23 +274,24 @@ export function ViewEditorScreen( { boot }: { boot: BootConfig } ) {
 										} }
 									/>
 									<SelectField
-										label={ __( 'Target Entity', 'alkamy-custom-types' ) }
+										label={ preset.target_kind === 'custom_table' ? __( 'Custom Table', 'alkamy-custom-types' ) : __( 'Post Type', 'alkamy-custom-types' ) }
 										value={ preset.target_slug ?? '' }
-										options={ targetOptions.length ? targetOptions : [ { key: '', name: '— None —' } ] }
+										options={ targetOptions.length ? targetOptions : [ { key: '', name: __( '— None —', 'alkamy-custom-types' ) } ] }
 										onChange={ ( v ) => setPreset( { ...preset, target_slug: v } ) }
 									/>
 									<SelectField
 										label={ __( 'Default Layout', 'alkamy-custom-types' ) }
 										value={ preset.layout_type ?? 'table' }
 										options={ [
-											{ key: 'table', name: 'Table' },
-											{ key: 'grid', name: 'Grid' },
-											{ key: 'list', name: 'List' },
+											{ key: 'table', name: __( 'Table', 'alkamy-custom-types' ) },
+											{ key: 'grid', name: __( 'Grid', 'alkamy-custom-types' ) },
+											{ key: 'list', name: __( 'List', 'alkamy-custom-types' ) },
 										] }
 										onChange={ ( v ) => setPreset( { ...preset, layout_type: v as 'table' | 'grid' | 'list' } ) }
 									/>
 									<ToggleControl
-										label={ __( 'Use as Default View for Target', 'alkamy-custom-types' ) }
+										__nextHasNoMarginBottom
+										label={ __( 'Set as default view', 'alkamy-custom-types' ) }
 										checked={ Boolean( preset.is_default ) }
 										onChange={ ( v ) => setPreset( { ...preset, is_default: v ? 1 : 0 } ) }
 									/>
@@ -268,35 +301,53 @@ export function ViewEditorScreen( { boot }: { boot: BootConfig } ) {
 							<hr className="alkamy-ct-section-divider" />
 
 							<section className="alkamy-ct-editor-section">
-								<h2 className="alkamy-ct-section-title">{ __( 'Available Fields & Columns', 'alkamy-custom-types' ) }</h2>
-								<div className="alkamy-ct-checkbox-grid" style={ { marginBottom: '16px' } }>
-									{ targetFields.map( ( f ) => (
-										<CheckboxControl
-											key={ f.key }
-											label={ `${ f.label } (${ f.key })` }
-											checked={ selectedCols.includes( f.key ) }
-											onChange={ ( v ) => toggleCol( f.key, v ) }
-										/>
-									) ) }
-								</div>
+								<fieldset className="alkamy-ct-fieldset" style={ { marginBottom: '16px' } }>
+									<legend>{ __( 'Visible Columns', 'alkamy-custom-types' ) }</legend>
+									<div className="alkamy-ct-checkbox-grid">
+										{ targetFields.map( ( f ) => (
+											<CheckboxControl
+												key={ f.key }
+												__nextHasNoMarginBottom
+												label={ `${ f.label } (${ f.key })` }
+												checked={ selectedCols.includes( f.key ) }
+												onChange={ ( v ) => toggleCol( f.key, v ) }
+											/>
+										) ) }
+									</div>
+								</fieldset>
 
-								<h2 className="alkamy-ct-section-title">{ __( 'Column Display Order', 'alkamy-custom-types' ) }</h2>
+								<h2 className="alkamy-ct-section-title">{ __( 'Column Order', 'alkamy-custom-types' ) }</h2>
 								<div className="alkamy-ct-field-stack">
-									{ selectedCols.map( ( colKey, idx ) => (
-										<div key={ colKey } className="alkamy-ct-field-item">
-											<div className="alkamy-ct-field-item__bar">
-												<div className="alkamy-ct-field-item__summary">
-													<span className="alkamy-ct-order-num">{ idx + 1 }</span>
-													<strong>{ labelFor( colKey ) }</strong>
-													<code className="alkamy-ct-code">{ colKey }</code>
-												</div>
-												<div className="alkamy-ct-field-item__controls">
-													<Button icon={ arrowUp } size="small" disabled={ idx === 0 } label={ __( 'Move up', 'alkamy-custom-types' ) } onClick={ () => moveCol( idx, -1 ) } />
-													<Button icon={ arrowDown } size="small" disabled={ idx === selectedCols.length - 1 } label={ __( 'Move down', 'alkamy-custom-types' ) } onClick={ () => moveCol( idx, 1 ) } />
+									{ selectedCols.map( ( colKey, idx ) => {
+										const colLabel = labelFor( colKey );
+										return (
+											<div key={ colKey } className="alkamy-ct-field-item">
+												<div className="alkamy-ct-field-item__bar">
+													<div className="alkamy-ct-field-item__summary">
+														<span className="alkamy-ct-order-num">{ idx + 1 }</span>
+														<strong className="alkamy-ct-field-item__label">{ colLabel }</strong>
+														<code className="alkamy-ct-code">{ colKey }</code>
+													</div>
+													<div className="alkamy-ct-field-item__controls">
+														<Button
+															icon={ arrowUp }
+															size="small"
+															disabled={ idx === 0 }
+															label={ `${ __( 'Move up:', 'alkamy-custom-types' ) } ${ colLabel }` }
+															onClick={ () => moveCol( idx, -1 ) }
+														/>
+														<Button
+															icon={ arrowDown }
+															size="small"
+															disabled={ idx === selectedCols.length - 1 }
+															label={ `${ __( 'Move down:', 'alkamy-custom-types' ) } ${ colLabel }` }
+															onClick={ () => moveCol( idx, 1 ) }
+														/>
+													</div>
 												</div>
 											</div>
-										</div>
-									) ) }
+										);
+									} ) }
 								</div>
 							</section>
 						</div>
@@ -305,8 +356,8 @@ export function ViewEditorScreen( { boot }: { boot: BootConfig } ) {
 							<div className="alkamy-ct-workspace__sticky">
 								<div className="alkamy-ct-preview-card">
 									<div className="alkamy-ct-preview-card__header">
-										<span className="alkamy-ct-preview-card__eyebrow">{ __( 'Live Column Preview', 'alkamy-custom-types' ) }</span>
-										<span className="alkamy-ct-pill">{ preset.layout_type ?? 'table' }</span>
+										<h2 className="alkamy-ct-preview-card__eyebrow">{ __( 'Layout Preview', 'alkamy-custom-types' ) }</h2>
+										<span className="alkamy-ct-pill">{ formatLayout( preset.layout_type ?? 'table' ) }</span>
 									</div>
 									<div className="alkamy-ct-view-preview-table">
 										<div className="alkamy-ct-view-preview-head">
@@ -316,7 +367,7 @@ export function ViewEditorScreen( { boot }: { boot: BootConfig } ) {
 										</div>
 										<div className="alkamy-ct-view-preview-row">
 											{ selectedCols.map( ( c ) => (
-												<span key={ c }>Sample</span>
+												<span key={ c }>{ __( 'Sample', 'alkamy-custom-types' ) }</span>
 											) ) }
 										</div>
 									</div>
@@ -327,7 +378,7 @@ export function ViewEditorScreen( { boot }: { boot: BootConfig } ) {
 												size="compact"
 												href={ `${ boot.recordsUrl }&kind=${ encodeURIComponent( preset.target_kind ?? 'post_type' ) }&target=${ encodeURIComponent( preset.target_slug ) }` }
 											>
-												{ __( 'Launch Live DataView', 'alkamy-custom-types' ) }
+												{ __( 'Open view', 'alkamy-custom-types' ) }
 											</Button>
 										</div>
 									) }
@@ -338,6 +389,15 @@ export function ViewEditorScreen( { boot }: { boot: BootConfig } ) {
 				) }
 			</Page>
 			<PluginFooter version={ boot.version } />
+			{ confirmOpen && (
+				<ConfirmDeleteModal
+					title={ __( 'Delete Admin View', 'alkamy-custom-types' ) }
+					message={ `${ __( 'Delete', 'alkamy-custom-types' ) } “${ preset.title || preset.slug }”? ${ __( 'This cannot be undone.', 'alkamy-custom-types' ) }` }
+					busy={ deleting }
+					onConfirm={ handleDelete }
+					onCancel={ () => setConfirmOpen( false ) }
+				/>
+			) }
 		</div>
 	);
 }

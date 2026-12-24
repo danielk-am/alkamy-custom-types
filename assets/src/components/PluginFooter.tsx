@@ -1,6 +1,6 @@
 import { __ } from '@wordpress/i18n';
 
-function AlkamyWordmark() {
+export function AlkamyWordmark() {
 	return (
 		<svg
 			xmlns="http://www.w3.org/2000/svg"
@@ -58,9 +58,9 @@ function AlkamyWordmark() {
 	);
 }
 
-export function PluginFooter( { version }: { version?: string } ) {
+export function PluginFooter( { version, compact = false }: { version?: string; compact?: boolean } ) {
 	return (
-		<footer className="alkamy-ct-footer">
+		<footer className={ `alkamy-ct-footer${ compact ? ' alkamy-ct-footer--compact' : '' }` }>
 			<div className="alkamy-ct-footer__brand">
 				<AlkamyWordmark />
 				<span className="alkamy-ct-footer__divider" aria-hidden="true" />

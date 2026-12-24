@@ -2,8 +2,8 @@
 /**
  * Plugin Name:       Alkamy Custom Types
  * Plugin URI:        https://alkamy.dev/plugins/alkamy-custom-types
- * Description:       Unified WordPress Design System studio for Custom Post Types, Taxonomies, Custom Fields, HPOS Custom Tables, Custom DataViews, Options Pages, Block Bindings, and Frontend Forms with REST and MCP support.
- * Version:           1.2.0
+ * Description:       Create and manage custom post types, taxonomies, custom fields, custom tables, admin views, options pages, and forms in WordPress.
+ * Version:           1.2.1
  * Requires at least: 6.9
  * Requires PHP:      8.1
  * Author:            Alkamy
@@ -22,7 +22,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 if ( ! defined( 'ALKAMY_CUSTOM_TYPES_VERSION' ) ) {
-	define( 'ALKAMY_CUSTOM_TYPES_VERSION', '1.2.0' );
+	define( 'ALKAMY_CUSTOM_TYPES_VERSION', '1.2.1' );
 }
 if ( ! defined( 'ALKAMY_CUSTOM_TYPES_DB_VERSION' ) ) {
 	define( 'ALKAMY_CUSTOM_TYPES_DB_VERSION', '1.0.0' );

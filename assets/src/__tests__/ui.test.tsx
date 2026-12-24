@@ -12,15 +12,21 @@ describe( 'Alkamy Custom Types UI helpers', () => {
 	} );
 
 	it( 'renders the quiet Alkamy branded footer with version', () => {
-		render( <PluginFooter version="1.2.0" /> );
+		render( <PluginFooter version="1.2.1" /> );
 		expect( screen.getByRole( 'img', { name: 'Alkamy' } ) ).toBeTruthy();
 		expect( screen.getByText( 'Custom Types' ) ).toBeTruthy();
-		expect( screen.getByText( 'v1.2.0' ) ).toBeTruthy();
+		expect( screen.getByText( 'v1.2.1' ) ).toBeTruthy();
 	} );
 
-	it( 'renders status badge with semantic class', () => {
-		const { container } = render( <StatusBadge status="active" /> );
-		expect( container.querySelector( '.alkamy-ct-badge--success' )?.textContent ).toBe( 'active' );
+	it( 'renders status badge with humanized Title Case label and supports custom label', () => {
+		const { container } = render(
+			<>
+				<StatusBadge status="active" />
+				<StatusBadge status="draft" label="Not created" />
+			</>
+		);
+		expect( container.querySelector( '.alkamy-ct-badge--success' )?.textContent ).toBe( 'Active' );
+		expect( container.querySelector( '.alkamy-ct-badge--warning' )?.textContent ).toBe( 'Not created' );
 	} );
 
 	it( 'renders LiveFormPreview with visible fields and omits hidden fields', () => {
@@ -56,7 +62,7 @@ describe( 'Alkamy Custom Types UI helpers', () => {
 			/>
 		);
 		expect( screen.getByText( 'Demo Enquiry' ) ).toBeTruthy();
-		expect( screen.getByText( 'Full Name' ) ).toBeTruthy();
+		expect( screen.getByLabelText( /Full Name/ ) ).toBeTruthy();
 		expect( screen.queryByText( 'Hidden Note' ) ).toBeNull();
 		expect( screen.getByRole( 'button', { name: 'Send Now' } ) ).toBeTruthy();
 	} );

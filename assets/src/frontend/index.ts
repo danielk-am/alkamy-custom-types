@@ -45,10 +45,10 @@ function initAlkamyForms(): void {
 				} );
 				const data = await resp.json();
 				if ( ! resp.ok ) {
-					throw new Error( data?.message || 'Submission failed.' );
+					throw new Error( data?.message || 'Could not submit the form. Please check your entries and try again.' );
 				}
 				if ( statusEl ) {
-					statusEl.textContent = data?.success_message || 'Submitted.';
+					statusEl.textContent = data?.success_message || 'Thank you! Your submission has been received.';
 					statusEl.classList.add( 'is-success' );
 				}
 				form.reset();
@@ -57,7 +57,10 @@ function initAlkamyForms(): void {
 				}
 			} catch ( err: unknown ) {
 				if ( statusEl ) {
-					statusEl.textContent = err instanceof Error ? err.message : 'Submission failed.';
+					statusEl.textContent =
+						err instanceof Error
+							? err.message
+							: 'Could not submit the form. Please check your entries and try again.';
 					statusEl.classList.add( 'is-error' );
 				}
 			} finally {

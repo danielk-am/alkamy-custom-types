@@ -4,6 +4,7 @@ import { useSelect, useDispatch } from '@wordpress/data';
 import { TextControl, TextareaControl, ToggleControl, SelectControl } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
 import type { FieldGroupItem } from '../types';
+import { PluginFooter } from '../components/PluginFooter';
 
 function CustomFieldsPanel() {
 	const boot = window.alkamyCustomTypesEditorBoot;
@@ -30,69 +31,64 @@ function CustomFieldsPanel() {
 					name={ `alkamy-ct-group-${ group.slug }` }
 					title={ group.title }
 				>
-					{ ( group.fields ?? [] ).map( ( field ) => {
-						const val = meta?.[ field.name ] ?? field.default_value ?? '';
-						if ( field.type === 'toggle' ) {
+					<div style={ { display: 'grid', gap: '12px' } }>
+						{ ( group.fields ?? [] ).map( ( field ) => {
+							const val = meta?.[ field.name ] ?? field.default_value ?? '';
+							if ( field.type === 'toggle' ) {
+								return (
+									<ToggleControl
+										key={ field.name }
+										__nextHasNoMarginBottom
+										label={ field.label }
+										help={ field.instructions }
+										checked={ Boolean( val ) }
+										onChange={ ( v ) => setMeta( field.name, v ) }
+									/>
+								);
+							}
+							if ( field.type === 'textarea' || field.type === 'wysiwyg' || field.type === 'code' ) {
+								return (
+									<TextareaControl
+										key={ field.name }
+										__nextHasNoMarginBottom
+										label={ field.label }
+										help={ field.instructions }
+										value={ String( val ) }
+										onChange={ ( v ) => setMeta( field.name, v ) }
+									/>
+								);
+							}
+							if ( ( field.type === 'select' || field.type === 'radio' ) && field.choices ) {
+								return (
+									<SelectControl
+										key={ field.name }
+										__next40pxDefaultSize
+										__nextHasNoMarginBottom
+										label={ field.label }
+										value={ String( val ) }
+										options={ [
+											{ label: __( '— Select —', 'alkamy-custom-types' ), value: '' },
+											...Object.entries( field.choices ).map( ( [ k, label ] ) => ( { label, value: k } ) ),
+										] }
+										onChange={ ( v ) => setMeta( field.name, v ) }
+									/>
+								);
+							}
 							return (
-								<ToggleControl
+								<TextControl
 									key={ field.name }
+									__next40pxDefaultSize
+									__nextHasNoMarginBottom
 									label={ field.label }
 									help={ field.instructions }
-									checked={ Boolean( val ) }
-									onChange={ ( v ) => setMeta( field.name, v ) }
+									type={ field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : field.type === 'email' ? 'email' : field.type === 'url' ? 'url' : 'text' }
+									value={ typeof val === 'object' ? JSON.stringify( val ) : String( val ) }
+									onChange={ ( v ) => setMeta( field.name, field.type === 'number' ? Number( v ) : v ) }
 								/>
 							);
-						}
-						if ( field.type === 'textarea' || field.type === 'wysiwyg' || field.type === 'code' ) {
-							return (
-								<TextareaControl
-									key={ field.name }
-									label={ field.label }
-									help={ field.instructions }
-									value={ String( val ) }
-									onChange={ ( v ) => setMeta( field.name, v ) }
-								/>
-							);
-						}
-						if ( ( field.type === 'select' || field.type === 'radio' ) && field.choices ) {
-							return (
-								<SelectControl
-									key={ field.name }
-									label={ field.label }
-									value={ String( val ) }
-									options={ [
-										{ label: __( '— Select —', 'alkamy-custom-types' ), value: '' },
-										...Object.entries( field.choices ).map( ( [ k, label ] ) => ( { label, value: k } ) ),
-									] }
-									onChange={ ( v ) => setMeta( field.name, v ) }
-								/>
-							);
-						}
-						return (
-							<TextControl
-								key={ field.name }
-								label={ field.label }
-								help={ field.instructions }
-								type={ field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : field.type === 'email' ? 'email' : field.type === 'url' ? 'url' : 'text' }
-								value={ typeof val === 'object' ? JSON.stringify( val ) : String( val ) }
-								onChange={ ( v ) => setMeta( field.name, field.type === 'number' ? Number( v ) : v ) }
-							/>
-						);
-					} ) }
-					<div
-						style={ {
-							marginTop: '12px',
-							paddingTop: '8px',
-							borderTop: '1px solid #e0e0e0',
-							display: 'flex',
-							justifyContent: 'space-between',
-							fontSize: '11px',
-							color: '#757575',
-						} }
-					>
-						<span>ALKAMY | Custom Types</span>
-						<span>{ `v${ boot.version }` }</span>
+						} ) }
 					</div>
+					<PluginFooter version={ boot.version } compact />
 				</PluginDocumentSettingPanel>
 			) ) }
 		</>

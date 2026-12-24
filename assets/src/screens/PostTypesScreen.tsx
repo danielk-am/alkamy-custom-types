@@ -6,13 +6,15 @@ import { Button, Notice } from '@wordpress/components';
 import { apiDelete, apiGet, apiPut, buildQuery, type ListResponse } from '../api';
 import type { BootConfig, PostTypeItem } from '../types';
 import { PluginFooter } from '../components/PluginFooter';
-import { StatusBadge } from '../components/SelectField';
+import { ConfirmDeleteModal, StatusBadge } from '../components/SelectField';
 
 export function PostTypesScreen( { boot }: { boot: BootConfig } ) {
 	const [ items, setItems ] = useState<PostTypeItem[]>( [] );
 	const [ total, setTotal ] = useState( 0 );
 	const [ totalPages, setTotalPages ] = useState( 1 );
 	const [ loading, setLoading ] = useState( true );
+	const [ deleting, setDeleting ] = useState( false );
+	const [ pendingDelete, setPendingDelete ] = useState<PostTypeItem[] | null>( null );
 	const [ notice, setNotice ] = useState<{ status: 'success' | 'error'; message: string } | null>( null );
 
 	const [ view, setView ] = useState<View>( {
@@ -20,7 +22,7 @@ export function PostTypesScreen( { boot }: { boot: BootConfig } ) {
 		page: 1,
 		perPage: 20,
 		search: '',
-		fields: [ 'slug', 'status', 'is_public', 'show_in_rest', 'has_archive' ],
+		fields: [ 'slug', 'status', 'is_public', 'has_archive' ],
 		titleField: 'plural_label',
 	} );
 
@@ -39,7 +41,7 @@ export function PostTypesScreen( { boot }: { boot: BootConfig } ) {
 			setTotal( res.total );
 			setTotalPages( Math.max( 1, res.total_pages ) );
 		} catch ( err: unknown ) {
-			setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Failed to load post types.', 'alkamy-custom-types' ) } );
+			setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Could not load post types.', 'alkamy-custom-types' ) } );
 		} finally {
 			setLoading( false );
 		}
@@ -49,6 +51,31 @@ export function PostTypesScreen( { boot }: { boot: BootConfig } ) {
 		load();
 	}, [ load ] );
 
+	const confirmDelete = async () => {
+		if ( ! pendingDelete?.length ) {
+			return;
+		}
+		setDeleting( true );
+		try {
+			for ( const row of pendingDelete ) {
+				await apiDelete( `/post-types/${ row.id }` );
+			}
+			setNotice( {
+				status: 'success',
+				message:
+					pendingDelete.length === 1
+						? __( 'Post type deleted.', 'alkamy-custom-types' )
+						: `${ pendingDelete.length } ${ __( 'post types deleted.', 'alkamy-custom-types' ) }`,
+			} );
+			setPendingDelete( null );
+			await load();
+		} catch ( err: unknown ) {
+			setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Could not delete post type.', 'alkamy-custom-types' ) } );
+		} finally {
+			setDeleting( false );
+		}
+	};
+
 	const fields = useMemo<Field<PostTypeItem>[]>(
 		() => [
 			{
@@ -56,7 +83,7 @@ export function PostTypesScreen( { boot }: { boot: BootConfig } ) {
 				label: __( 'Post Type', 'alkamy-custom-types' ),
 				enableHiding: false,
 				render: ( { item } ) => (
-					<a href={ `${ boot.urls.postTypeEditor }&id=${ item.id }` } style={ { fontWeight: 600, textDecoration: 'none' } }>
+					<a href={ `${ boot.urls.postTypeEditor }&id=${ item.id }` } className="alkamy-ct-row-title-link">
 						{ item.plural_label }
 					</a>
 				),
@@ -94,7 +121,7 @@ export function PostTypesScreen( { boot }: { boot: BootConfig } ) {
 		() => [
 			{
 				id: 'edit',
-				label: __( 'Edit Post Type', 'alkamy-custom-types' ),
+				label: __( 'Edit', 'alkamy-custom-types' ),
 				isPrimary: true,
 				callback: ( rows: PostTypeItem[] ) => {
 					if ( rows[ 0 ] ) {
@@ -104,7 +131,7 @@ export function PostTypesScreen( { boot }: { boot: BootConfig } ) {
 			},
 			{
 				id: 'open-dataview',
-				label: __( 'Open Records DataView', 'alkamy-custom-types' ),
+				label: __( 'View records', 'alkamy-custom-types' ),
 				callback: ( rows: PostTypeItem[] ) => {
 					if ( rows[ 0 ] ) {
 						window.location.href = `${ boot.recordsUrl }&kind=post_type&target=${ encodeURIComponent( rows[ 0 ].slug ) }`;
@@ -113,26 +140,28 @@ export function PostTypesScreen( { boot }: { boot: BootConfig } ) {
 			},
 			{
 				id: 'toggle',
-				label: __( 'Toggle Status', 'alkamy-custom-types' ),
+				label: __( 'Pause or activate', 'alkamy-custom-types' ),
 				callback: async ( rows: PostTypeItem[] ) => {
 					const row = rows[ 0 ];
 					if ( ! row ) {
 						return;
 					}
-					await apiPut( `/post-types/${ row.id }`, { status: row.status === 'active' ? 'paused' : 'active' } );
-					load();
+					try {
+						await apiPut( `/post-types/${ row.id }`, { status: row.status === 'active' ? 'paused' : 'active' } );
+						load();
+					} catch ( err: unknown ) {
+						setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Could not update status.', 'alkamy-custom-types' ) } );
+					}
 				},
 			},
 			{
 				id: 'delete',
 				label: __( 'Delete', 'alkamy-custom-types' ),
 				isDestructive: true,
-				callback: async ( rows: PostTypeItem[] ) => {
-					for ( const row of rows ) {
-						await apiDelete( `/post-types/${ row.id }` );
+				callback: ( rows: PostTypeItem[] ) => {
+					if ( rows.length ) {
+						setPendingDelete( rows );
 					}
-					setNotice( { status: 'success', message: __( 'Deleted selected post type(s).', 'alkamy-custom-types' ) } );
-					load();
 				},
 			},
 		],
@@ -143,8 +172,7 @@ export function PostTypesScreen( { boot }: { boot: BootConfig } ) {
 		<div className="alkamy-ct-shell">
 			<Page
 				title={ __( 'Post Types', 'alkamy-custom-types' ) }
-				subTitle={ __( 'Register dynamic Custom Post Types with ACF-grade configuration, REST endpoints, and instant WPDS DataViews.', 'alkamy-custom-types' ) }
-				badges={ <span className="alkamy-ct-badge alkamy-ct-badge--neutral">{ `${ total } ${ __( 'total', 'alkamy-custom-types' ) }` }</span> }
+				subTitle={ __( 'Create and manage custom post types for your site’s content.', 'alkamy-custom-types' ) }
 				actions={
 					<Button variant="primary" size="compact" href={ boot.urls.postTypeEditor }>
 						{ __( 'New Post Type', 'alkamy-custom-types' ) }
@@ -166,9 +194,30 @@ export function PostTypesScreen( { boot }: { boot: BootConfig } ) {
 					defaultLayouts={ { table: {}, list: {} } }
 					isLoading={ loading }
 					getItemId={ ( item ) => String( item.id ) }
+					empty={
+						<div className="alkamy-ct-dataviews-empty">
+							<p>{ __( 'No custom post types yet. Create one to organize structured content like projects, team members, or events.', 'alkamy-custom-types' ) }</p>
+							<Button variant="secondary" size="compact" href={ boot.urls.postTypeEditor }>
+								{ __( 'New Post Type', 'alkamy-custom-types' ) }
+							</Button>
+						</div>
+					}
 				/>
 			</Page>
 			<PluginFooter version={ boot.version } />
+			{ pendingDelete && (
+				<ConfirmDeleteModal
+					title={ __( 'Delete Post Type', 'alkamy-custom-types' ) }
+					message={
+						pendingDelete.length === 1
+							? `${ __( 'Delete', 'alkamy-custom-types' ) } “${ pendingDelete[ 0 ].plural_label }”? ${ __( 'This removes the post type from Custom Types. Existing posts stay in the database.', 'alkamy-custom-types' ) }`
+							: `${ __( 'Delete', 'alkamy-custom-types' ) } ${ pendingDelete.length } ${ __( 'post types? Existing posts stay in the database.', 'alkamy-custom-types' ) }`
+					}
+					busy={ deleting }
+					onConfirm={ confirmDelete }
+					onCancel={ () => setPendingDelete( null ) }
+				/>
+			) }
 		</div>
 	);
 }

@@ -17,7 +17,7 @@ import { moreVertical } from '@wordpress/icons';
 import { apiDelete, apiGet, apiPost, apiPut, buildQuery, downloadTextFile, type ListResponse } from '../api';
 import type { BootConfig, RecordItem, SavedViewItem } from '../types';
 import { PluginFooter } from '../components/PluginFooter';
-import { SelectField, StatusBadge } from '../components/SelectField';
+import { ConfirmDeleteModal, SelectField, StatusBadge } from '../components/SelectField';
 
 interface SchemaFieldDef {
 	name: string;
@@ -47,6 +47,8 @@ export function RecordsScreen( { boot }: { boot: BootConfig } ) {
 	const [ total, setTotal ] = useState( 0 );
 	const [ totalPages, setTotalPages ] = useState( 1 );
 	const [ loading, setLoading ] = useState( true );
+	const [ deleting, setDeleting ] = useState( false );
+	const [ pendingDelete, setPendingDelete ] = useState<RecordItem[] | null>( null );
 	const [ notice, setNotice ] = useState<{ status: 'success' | 'error'; message: string } | null>( null );
 	const [ editing, setEditing ] = useState<{ id?: number; title: string; status: string; fields: Record<string, unknown> } | null>( null );
 	const [ saving, setSaving ] = useState( false );
@@ -80,7 +82,7 @@ export function RecordsScreen( { boot }: { boot: BootConfig } ) {
 				titleField: kind === 'post_type' ? 'title' : dynamicCols[ 0 ] ?? 'id',
 			} ) );
 		} catch ( err: unknown ) {
-			setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Could not load target schema.', 'alkamy-custom-types' ) } );
+			setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Could not load record fields.', 'alkamy-custom-types' ) } );
 		}
 	}, [ kind, target ] );
 
@@ -101,7 +103,7 @@ export function RecordsScreen( { boot }: { boot: BootConfig } ) {
 			setTotal( res.total );
 			setTotalPages( Math.max( 1, res.total_pages ) );
 		} catch ( err: unknown ) {
-			setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Failed to load records.', 'alkamy-custom-types' ) } );
+			setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Could not load records.', 'alkamy-custom-types' ) } );
 		} finally {
 			setLoading( false );
 		}
@@ -114,6 +116,31 @@ export function RecordsScreen( { boot }: { boot: BootConfig } ) {
 	useEffect( () => {
 		loadRecords();
 	}, [ loadRecords ] );
+
+	const confirmDelete = async () => {
+		if ( ! pendingDelete?.length ) {
+			return;
+		}
+		setDeleting( true );
+		try {
+			for ( const r of pendingDelete ) {
+				await apiDelete( `/records/${ kind }/${ target }/${ r.id }` );
+			}
+			setNotice( {
+				status: 'success',
+				message:
+					pendingDelete.length === 1
+						? __( 'Record deleted.', 'alkamy-custom-types' )
+						: `${ pendingDelete.length } ${ __( 'records deleted.', 'alkamy-custom-types' ) }`,
+			} );
+			setPendingDelete( null );
+			await loadRecords();
+		} catch ( err: unknown ) {
+			setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Could not delete record.', 'alkamy-custom-types' ) } );
+		} finally {
+			setDeleting( false );
+		}
+	};
 
 	const fields = useMemo<Field<RecordItem>[]>( () => {
 		const base: Field<RecordItem>[] = [];
@@ -160,7 +187,7 @@ export function RecordsScreen( { boot }: { boot: BootConfig } ) {
 		const list: Action<RecordItem>[] = [
 			{
 				id: 'edit',
-				label: __( 'Quick Edit', 'alkamy-custom-types' ),
+				label: __( 'Quick edit', 'alkamy-custom-types' ),
 				isPrimary: true,
 				callback: ( rows: RecordItem[] ) => {
 					const r = rows[ 0 ];
@@ -179,7 +206,7 @@ export function RecordsScreen( { boot }: { boot: BootConfig } ) {
 		if ( kind === 'post_type' ) {
 			list.push( {
 				id: 'native-edit',
-				label: __( 'Open Block Editor', 'alkamy-custom-types' ),
+				label: __( 'Edit in Block Editor', 'alkamy-custom-types' ),
 				isPrimary: false,
 				callback: ( rows: RecordItem[] ) => {
 					if ( rows[ 0 ]?.native_edit_url ) {
@@ -193,16 +220,14 @@ export function RecordsScreen( { boot }: { boot: BootConfig } ) {
 			id: 'delete',
 			label: __( 'Delete', 'alkamy-custom-types' ),
 			isPrimary: false,
-			callback: async ( rows: RecordItem[] ) => {
-				for ( const r of rows ) {
-					await apiDelete( `/records/${ kind }/${ target }/${ r.id }` );
+			callback: ( rows: RecordItem[] ) => {
+				if ( rows.length ) {
+					setPendingDelete( rows );
 				}
-				setNotice( { status: 'success', message: __( 'Deleted record(s).', 'alkamy-custom-types' ) } );
-				loadRecords();
 			},
 		} );
 		return list;
-	}, [ kind, target, loadRecords ] );
+	}, [ kind ] );
 
 	const handleExport = async ( format: 'csv' | 'json' ) => {
 		try {
@@ -246,16 +271,18 @@ export function RecordsScreen( { boot }: { boot: BootConfig } ) {
 
 	const statusOptions = kind === 'post_type'
 		? [
-			{ key: 'publish', name: 'Published' },
-			{ key: 'draft', name: 'Draft' },
-			{ key: 'pending', name: 'Pending' },
-			{ key: 'private', name: 'Private' },
+			{ key: 'publish', name: __( 'Published', 'alkamy-custom-types' ) },
+			{ key: 'draft', name: __( 'Draft', 'alkamy-custom-types' ) },
+			{ key: 'pending', name: __( 'Pending', 'alkamy-custom-types' ) },
+			{ key: 'private', name: __( 'Private', 'alkamy-custom-types' ) },
 		]
 		: [
-			{ key: 'active', name: 'Active' },
-			{ key: 'paused', name: 'Paused' },
-			{ key: 'archived', name: 'Archived' },
+			{ key: 'active', name: __( 'Active', 'alkamy-custom-types' ) },
+			{ key: 'paused', name: __( 'Paused', 'alkamy-custom-types' ) },
+			{ key: 'archived', name: __( 'Archived', 'alkamy-custom-types' ) },
 		];
+
+	const singular = schema?.singular_label ?? __( 'Record', 'alkamy-custom-types' );
 
 	return (
 		<div className="alkamy-ct-shell">
@@ -263,10 +290,9 @@ export function RecordsScreen( { boot }: { boot: BootConfig } ) {
 				title={ schema?.plural_label ?? target ?? __( 'Records', 'alkamy-custom-types' ) }
 				subTitle={
 					kind === 'custom_table'
-						? `${ __( 'HPOS Custom Table:', 'alkamy-custom-types' ) } ${ schema?.table_name ?? target }`
-						: __( 'WPDS DataView for browsing, quick-editing, and exporting structured records.', 'alkamy-custom-types' )
+						? __( 'Browse, edit, and export records in this custom table.', 'alkamy-custom-types' )
+						: __( 'Browse, quick-edit, and export items for this post type.', 'alkamy-custom-types' )
 				}
-				badges={ <span className="alkamy-ct-badge alkamy-ct-badge--neutral">{ `${ total } ${ __( 'records', 'alkamy-custom-types' ) }` }</span> }
 				actions={
 					<div className="alkamy-ct-header-actions">
 						<Button
@@ -280,7 +306,7 @@ export function RecordsScreen( { boot }: { boot: BootConfig } ) {
 								} )
 							}
 						>
-							{ `${ __( 'Add', 'alkamy-custom-types' ) } ${ schema?.singular_label ?? __( 'Record', 'alkamy-custom-types' ) }` }
+							{ `${ __( 'Add', 'alkamy-custom-types' ) } ${ singular }` }
 						</Button>
 						<DropdownMenu
 							icon={ moreVertical }
@@ -298,9 +324,9 @@ export function RecordsScreen( { boot }: { boot: BootConfig } ) {
 										</MenuItem>
 									</MenuGroup>
 									{ schema?.native_list_url && (
-										<MenuGroup label={ __( 'WordPress Native', 'alkamy-custom-types' ) }>
+										<MenuGroup label={ __( 'WordPress', 'alkamy-custom-types' ) }>
 											<MenuItem href={ schema.native_list_url }>
-												{ __( 'Open Classic List Table', 'alkamy-custom-types' ) }
+												{ __( 'Open classic list', 'alkamy-custom-types' ) }
 											</MenuItem>
 										</MenuGroup>
 									) }
@@ -327,12 +353,30 @@ export function RecordsScreen( { boot }: { boot: BootConfig } ) {
 					defaultLayouts={ { table: {}, grid: {}, list: {} } }
 					isLoading={ loading }
 					getItemId={ ( item ) => String( item.id ) }
+					empty={
+						<div className="alkamy-ct-dataviews-empty">
+							<p>{ __( 'No records yet. Add your first record to get started.', 'alkamy-custom-types' ) }</p>
+							<Button
+								variant="secondary"
+								size="compact"
+								onClick={ () =>
+									setEditing( {
+										title: '',
+										status: kind === 'post_type' ? 'publish' : 'active',
+										fields: {},
+									} )
+								}
+							>
+								{ `${ __( 'Add', 'alkamy-custom-types' ) } ${ singular }` }
+							</Button>
+						</div>
+					}
 				/>
 			</Page>
 
 			{ editing && (
 				<Modal
-					title={ editing.id ? `${ __( 'Edit', 'alkamy-custom-types' ) } ${ schema?.singular_label ?? 'Record' }` : `${ __( 'New', 'alkamy-custom-types' ) } ${ schema?.singular_label ?? 'Record' }` }
+					title={ editing.id ? `${ __( 'Edit', 'alkamy-custom-types' ) } ${ singular }` : `${ __( 'New', 'alkamy-custom-types' ) } ${ singular }` }
 					onRequestClose={ () => setEditing( null ) }
 					className="alkamy-ct-modal"
 					size="medium"
@@ -340,6 +384,8 @@ export function RecordsScreen( { boot }: { boot: BootConfig } ) {
 					<div className="alkamy-ct-form-grid">
 						{ kind === 'post_type' && (
 							<TextControl
+								__next40pxDefaultSize
+								__nextHasNoMarginBottom
 								label={ __( 'Title', 'alkamy-custom-types' ) }
 								value={ editing.title }
 								onChange={ ( val ) => setEditing( { ...editing, title: val } ) }
@@ -364,16 +410,18 @@ export function RecordsScreen( { boot }: { boot: BootConfig } ) {
 								return (
 									<ToggleControl
 										key={ f.name }
+										__nextHasNoMarginBottom
 										label={ f.label }
 										checked={ Boolean( val ) }
 										onChange={ ( v ) => setVal( v ) }
 									/>
 								);
 							}
-							if ( f.type === 'textarea' || f.type === 'text' && kind === 'custom_table' ) {
+							if ( f.type === 'textarea' || ( f.type === 'text' && kind === 'custom_table' ) ) {
 								return (
 									<div key={ f.name } className="alkamy-ct-form-grid--full">
 										<TextareaControl
+											__nextHasNoMarginBottom
 											label={ f.label }
 											value={ String( val ) }
 											onChange={ ( v ) => setVal( v ) }
@@ -390,7 +438,7 @@ export function RecordsScreen( { boot }: { boot: BootConfig } ) {
 										key={ f.name }
 										label={ f.label }
 										value={ String( val ) }
-										options={ [ { key: '', name: '— Select —' }, ...opts ] }
+										options={ [ { key: '', name: __( '— Select —', 'alkamy-custom-types' ) }, ...opts ] }
 										onChange={ ( v ) => setVal( v ) }
 									/>
 								);
@@ -398,6 +446,8 @@ export function RecordsScreen( { boot }: { boot: BootConfig } ) {
 							return (
 								<TextControl
 									key={ f.name }
+									__next40pxDefaultSize
+									__nextHasNoMarginBottom
 									label={ f.label }
 									type={ [ 'number', 'integer', 'decimal', 'range' ].includes( f.type ) ? 'number' : f.type === 'date' ? 'date' : f.type === 'email' ? 'email' : f.type === 'url' ? 'url' : 'text' }
 									value={ typeof val === 'object' ? JSON.stringify( val ) : String( val ) }
@@ -407,14 +457,27 @@ export function RecordsScreen( { boot }: { boot: BootConfig } ) {
 						} ) }
 					</div>
 					<div className="alkamy-ct-modal-footer">
-						<Button variant="tertiary" onClick={ () => setEditing( null ) }>
+						<Button variant="tertiary" size="compact" onClick={ () => setEditing( null ) }>
 							{ __( 'Cancel', 'alkamy-custom-types' ) }
 						</Button>
-						<Button variant="primary" isBusy={ saving } onClick={ handleSave }>
-							{ __( 'Save Record', 'alkamy-custom-types' ) }
+						<Button variant="primary" size="compact" isBusy={ saving } onClick={ handleSave }>
+							{ __( 'Save Changes', 'alkamy-custom-types' ) }
 						</Button>
 					</div>
 				</Modal>
+			) }
+			{ pendingDelete && (
+				<ConfirmDeleteModal
+					title={ __( 'Delete Record', 'alkamy-custom-types' ) }
+					message={
+						pendingDelete.length === 1
+							? `${ __( 'Delete', 'alkamy-custom-types' ) } “${ pendingDelete[ 0 ].title || `#${ pendingDelete[ 0 ].id }` }”? ${ __( 'This cannot be undone.', 'alkamy-custom-types' ) }`
+							: `${ __( 'Delete', 'alkamy-custom-types' ) } ${ pendingDelete.length } ${ __( 'records? This cannot be undone.', 'alkamy-custom-types' ) }`
+					}
+					busy={ deleting }
+					onConfirm={ confirmDelete }
+					onCancel={ () => setPendingDelete( null ) }
+				/>
 			) }
 			<PluginFooter version={ boot.version } />
 		</div>
