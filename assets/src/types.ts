@@ -1,11 +1,17 @@
 export type ScreenId =
 	| 'overview'
 	| 'post_types'
+	| 'post_type_editor'
 	| 'taxonomies'
+	| 'taxonomy_editor'
 	| 'field_groups'
+	| 'field_group_editor'
 	| 'tables'
+	| 'table_editor'
 	| 'views'
+	| 'view_editor'
 	| 'options_pages'
+	| 'options_page_editor'
 	| 'options_editor'
 	| 'forms'
 	| 'form_editor'
@@ -17,6 +23,7 @@ export interface BootConfig {
 	targetKind?: 'post_type' | 'custom_table';
 	targetSlug?: string;
 	optionsSlug?: string;
+	entityId?: number;
 	formId?: number;
 	version: string;
 	restRoot: string;
@@ -26,11 +33,17 @@ export interface BootConfig {
 	urls: {
 		overview: string;
 		postTypes: string;
+		postTypeEditor: string;
 		taxonomies: string;
+		taxonomyEditor: string;
 		fieldGroups: string;
+		fieldGroupEditor: string;
 		tables: string;
+		tableEditor: string;
 		views: string;
+		viewEditor: string;
 		optionsPages: string;
+		optionsPageEditor: string;
 		forms: string;
 		formEditor: string;
 		settings: string;
@@ -38,6 +51,18 @@ export interface BootConfig {
 	canManage: boolean;
 	canEdit: boolean;
 	canDelete: boolean;
+}
+
+export interface EditorContextPayload {
+	field_groups: FieldGroupItem[];
+	post_types: PostTypeItem[];
+	wp_post_types: Array<{ slug: string; label: string }>;
+	taxonomies: TaxonomyItem[];
+	wp_taxonomies: Array<{ slug: string; label: string }>;
+	options_pages: OptionsPageItem[];
+	tables: CustomTableItem[];
+	table_prefix?: string;
+	site_url?: string;
 }
 
 export interface PostTypeItem {
@@ -55,7 +80,9 @@ export interface PostTypeItem {
 	hierarchical: number;
 	supports: string[];
 	taxonomies: string[];
-	rewrite: { slug?: string };
+	labels?: Record<string, string>;
+	rewrite: { slug?: string; with_front?: boolean };
+	args?: Record<string, unknown>;
 	updated_gmt: string;
 }
 
@@ -71,7 +98,9 @@ export interface TaxonomyItem {
 	show_in_rest: number;
 	hierarchical: number;
 	show_admin_column: number;
-	rewrite: { slug?: string };
+	labels?: Record<string, string>;
+	rewrite: { slug?: string; with_front?: boolean; hierarchical?: boolean };
+	args?: Record<string, unknown>;
 	updated_gmt: string;
 }
 
@@ -141,6 +170,7 @@ export interface CustomTableItem {
 	columns: TableColumnDef[];
 	row_count?: number;
 	provisioned?: boolean;
+	ddl?: string;
 	updated_gmt: string;
 }
 

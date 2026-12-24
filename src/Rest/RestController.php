@@ -288,7 +288,18 @@ final class RestController extends WP_REST_Controller {
 			)
 		);
 
-		// Form Editor context (field groups, post types, custom tables, field types).
+		// Unified Editor context for all dedicated WPDS editor screens.
+		register_rest_route(
+			$this->namespace,
+			'/editor-context',
+			array(
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => array( $this, 'get_form_editor_context' ),
+				'permission_callback' => fn() => $this->check_cap( Capabilities::READ ),
+			)
+		);
+
+		// Form Editor context (alias kept for backwards compatibility).
 		register_rest_route(
 			$this->namespace,
 			'/forms/editor-context',
@@ -503,6 +514,13 @@ final class RestController extends WP_REST_Controller {
 		$row = $this->repository->find( $entity, (int) $request->get_param( 'id' ) );
 		if ( null === $row ) {
 			return new WP_Error( 'alkamy_not_found', __( 'Item not found.', 'alkamy-custom-types' ), array( 'status' => 404 ) );
+		}
+		if ( 'tables' === $entity ) {
+			$row['row_count']   = $this->table_manager->count_records( (string) $row['slug'] );
+			$row['provisioned'] = $this->table_manager->table_exists( (string) $row['table_name'] );
+			global $wpdb;
+			$ddl        = $this->table_manager->build_ddl( $row, $wpdb->get_charset_collate() );
+			$row['ddl'] = is_wp_error( $ddl ) ? '' : $ddl;
 		}
 		return new WP_REST_Response( $row, 200 );
 	}
@@ -825,13 +843,19 @@ final class RestController extends WP_REST_Controller {
 	 * @return WP_REST_Response
 	 */
 	public function get_form_editor_context(): WP_REST_Response {
+		global $wpdb;
 		return new WP_REST_Response(
 			array(
 				'field_groups'  => $this->repository->all( 'field_groups', false ),
 				'post_types'    => $this->repository->all( 'post_types', false ),
 				'wp_post_types' => $this->available_post_types(),
+				'taxonomies'    => $this->repository->all( 'taxonomies', false ),
+				'wp_taxonomies' => $this->available_taxonomies(),
+				'options_pages' => $this->repository->all( 'options_pages', false ),
 				'tables'        => $this->repository->all( 'tables', false ),
 				'field_types'   => FieldSanitizer::field_types(),
+				'table_prefix'  => $wpdb->prefix . DynamicTableManager::ENTITY_TABLE_PREFIX,
+				'site_url'      => function_exists( 'home_url' ) ? home_url( '/' ) : 'https://example.test/',
 			),
 			200
 		);
@@ -957,6 +981,28 @@ final class RestController extends WP_REST_Controller {
 				$out[] = array(
 					'slug'  => (string) $pt->name,
 					'label' => (string) ( $pt->labels->name ?? $pt->name ),
+				);
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Return public/show_ui WordPress taxonomies for pickers.
+	 *
+	 * @return array<int, array{slug: string, label: string}>
+	 */
+	private function available_taxonomies(): array {
+		if ( ! function_exists( 'get_taxonomies' ) ) {
+			return array();
+		}
+		$objs = get_taxonomies( array( 'show_ui' => true ), 'objects' );
+		$out  = array();
+		foreach ( $objs as $tax ) {
+			if ( is_object( $tax ) ) {
+				$out[] = array(
+					'slug'  => (string) $tax->name,
+					'label' => (string) ( $tax->labels->name ?? $tax->name ),
 				);
 			}
 		}

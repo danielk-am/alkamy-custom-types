@@ -101,7 +101,7 @@ export function OverviewScreen( { boot }: { boot: BootConfig } ) {
 						<Button
 							variant="primary"
 							size="compact"
-							href={ boot.urls.postTypes }
+							href={ boot.urls.postTypeEditor }
 						>
 							{ __( 'New Post Type', 'alkamy-custom-types' ) }
 						</Button>
@@ -113,10 +113,10 @@ export function OverviewScreen( { boot }: { boot: BootConfig } ) {
 							{ ( { onClose } ) => (
 								<>
 									<MenuGroup label={ __( 'Create', 'alkamy-custom-types' ) }>
-										<MenuItem href={ boot.urls.fieldGroups }>{ __( 'New Field Group', 'alkamy-custom-types' ) }</MenuItem>
-										<MenuItem href={ boot.urls.tables }>{ __( 'New Custom Table', 'alkamy-custom-types' ) }</MenuItem>
-										<MenuItem href={ boot.urls.views }>{ __( 'New DataView Preset', 'alkamy-custom-types' ) }</MenuItem>
-										<MenuItem href={ boot.urls.forms }>{ __( 'New Frontend Form', 'alkamy-custom-types' ) }</MenuItem>
+										<MenuItem href={ boot.urls.fieldGroupEditor }>{ __( 'New Field Group', 'alkamy-custom-types' ) }</MenuItem>
+										<MenuItem href={ boot.urls.tableEditor }>{ __( 'New Custom Table', 'alkamy-custom-types' ) }</MenuItem>
+										<MenuItem href={ boot.urls.viewEditor }>{ __( 'New DataView Preset', 'alkamy-custom-types' ) }</MenuItem>
+										<MenuItem href={ boot.urls.formEditor }>{ __( 'New Frontend Form', 'alkamy-custom-types' ) }</MenuItem>
 									</MenuGroup>
 									<MenuGroup label={ __( 'Portability', 'alkamy-custom-types' ) }>
 										<MenuItem

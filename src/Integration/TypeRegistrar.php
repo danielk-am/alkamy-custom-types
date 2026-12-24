@@ -230,43 +230,91 @@ final class TypeRegistrar {
 				$supports[] = 'custom-fields';
 			}
 
-			$rewrite_cfg  = is_array( $cpt['rewrite'] ?? null ) ? $cpt['rewrite'] : array();
-			$rewrite_slug = ! empty( $rewrite_cfg['slug'] ) ? sanitize_title( (string) $rewrite_cfg['slug'] ) : $slug;
+			$rewrite_cfg   = is_array( $cpt['rewrite'] ?? null ) ? $cpt['rewrite'] : array();
+			$rewrite_slug  = ! empty( $rewrite_cfg['slug'] ) ? sanitize_title( (string) $rewrite_cfg['slug'] ) : $slug;
+			$custom_labels = is_array( $cpt['labels'] ?? null ) ? $cpt['labels'] : array();
+			$extra_args    = is_array( $cpt['args'] ?? null ) ? $cpt['args'] : array();
+
+			$default_labels = array(
+				'name'          => $plural,
+				'singular_name' => $singular,
+				'menu_name'     => $plural,
+				'add_new_item'  => sprintf(
+					/* translators: %s: singular post type label */
+					__( 'Add New %s', 'alkamy-custom-types' ),
+					$singular
+				),
+				'edit_item'     => sprintf(
+					/* translators: %s: singular post type label */
+					__( 'Edit %s', 'alkamy-custom-types' ),
+					$singular
+				),
+				'new_item'      => sprintf(
+					/* translators: %s: singular post type label */
+					__( 'New %s', 'alkamy-custom-types' ),
+					$singular
+				),
+				'view_item'     => sprintf(
+					/* translators: %s: singular post type label */
+					__( 'View %s', 'alkamy-custom-types' ),
+					$singular
+				),
+				'search_items'  => sprintf(
+					/* translators: %s: plural post type label */
+					__( 'Search %s', 'alkamy-custom-types' ),
+					$plural
+				),
+				'all_items'     => sprintf(
+					/* translators: %s: plural post type label */
+					__( 'All %s', 'alkamy-custom-types' ),
+					$plural
+				),
+			);
+
+			foreach ( $custom_labels as $lk => $lv ) {
+				$clean_val = sanitize_text_field( (string) $lv );
+				if ( '' !== $clean_val ) {
+					$default_labels[ sanitize_key( (string) $lk ) ] = $clean_val;
+				}
+			}
+
+			$has_archive = ! empty( $cpt['has_archive'] );
+			if ( $has_archive && ! empty( $extra_args['archive_slug'] ) ) {
+				$has_archive = sanitize_title( (string) $extra_args['archive_slug'] );
+			}
 
 			$args = array(
-				'label'         => $plural,
-				'labels'        => array(
-					'name'          => $plural,
-					'singular_name' => $singular,
-					'add_new_item'  => sprintf(
-						/* translators: %s: singular post type label */
-						__( 'Add New %s', 'alkamy-custom-types' ),
-						$singular
-					),
-					'edit_item'     => sprintf(
-						/* translators: %s: singular post type label */
-						__( 'Edit %s', 'alkamy-custom-types' ),
-						$singular
-					),
-					'all_items'     => sprintf(
-						/* translators: %s: plural post type label */
-						__( 'All %s', 'alkamy-custom-types' ),
-						$plural
-					),
+				'label'               => $plural,
+				'labels'              => $default_labels,
+				'description'         => (string) ( $cpt['description'] ?? '' ),
+				'public'              => ! empty( $cpt['is_public'] ),
+				'exclude_from_search' => ! empty( $extra_args['exclude_from_search'] ),
+				'show_ui'             => array_key_exists( 'show_ui', $extra_args ) ? (bool) $extra_args['show_ui'] : true,
+				'show_in_menu'        => array_key_exists( 'show_in_menu', $extra_args ) ? (bool) $extra_args['show_in_menu'] : true,
+				'show_in_rest'        => ! empty( $cpt['show_in_rest'] ),
+				'has_archive'         => $has_archive,
+				'hierarchical'        => ! empty( $cpt['hierarchical'] ),
+				'menu_icon'           => ! empty( $cpt['menu_icon'] ) ? (string) $cpt['menu_icon'] : 'dashicons-admin-post',
+				'menu_position'       => max( 5, (int) ( $cpt['menu_position'] ?? 25 ) ),
+				'supports'            => $supports,
+				'taxonomies'          => is_array( $cpt['taxonomies'] ?? null ) ? array_values( array_map( 'sanitize_key', $cpt['taxonomies'] ) ) : array(),
+				'capability_type'     => ! empty( $extra_args['capability_type'] ) ? sanitize_key( (string) $extra_args['capability_type'] ) : 'post',
+				'map_meta_cap'        => array_key_exists( 'map_meta_cap', $extra_args ) ? (bool) $extra_args['map_meta_cap'] : true,
+				'can_export'          => array_key_exists( 'can_export', $extra_args ) ? (bool) $extra_args['can_export'] : true,
+				'delete_with_user'    => ! empty( $extra_args['delete_with_user'] ),
+				'query_var'           => array_key_exists( 'query_var', $extra_args ) ? (bool) $extra_args['query_var'] : true,
+				'rewrite'             => array(
+					'slug'       => $rewrite_slug,
+					'with_front' => array_key_exists( 'with_front', $rewrite_cfg ) ? (bool) $rewrite_cfg['with_front'] : true,
 				),
-				'description'   => (string) ( $cpt['description'] ?? '' ),
-				'public'        => ! empty( $cpt['is_public'] ),
-				'show_ui'       => true,
-				'show_in_menu'  => true,
-				'show_in_rest'  => ! empty( $cpt['show_in_rest'] ),
-				'has_archive'   => ! empty( $cpt['has_archive'] ),
-				'hierarchical'  => ! empty( $cpt['hierarchical'] ),
-				'menu_icon'     => ! empty( $cpt['menu_icon'] ) ? (string) $cpt['menu_icon'] : 'dashicons-admin-post',
-				'menu_position' => max( 5, (int) ( $cpt['menu_position'] ?? 25 ) ),
-				'supports'      => $supports,
-				'taxonomies'    => is_array( $cpt['taxonomies'] ?? null ) ? array_values( array_map( 'sanitize_key', $cpt['taxonomies'] ) ) : array(),
-				'rewrite'       => array( 'slug' => $rewrite_slug ),
 			);
+
+			if ( ! empty( $extra_args['rest_base'] ) ) {
+				$args['rest_base'] = sanitize_title( (string) $extra_args['rest_base'] );
+			}
+			if ( ! empty( $extra_args['rest_namespace'] ) ) {
+				$args['rest_namespace'] = sanitize_text_field( (string) $extra_args['rest_namespace'] );
+			}
 
 			register_post_type( $slug, $args );
 		}
@@ -288,32 +336,60 @@ final class TypeRegistrar {
 				continue;
 			}
 
-			$singular     = ! empty( $tax['singular_label'] ) ? (string) $tax['singular_label'] : ucfirst( $slug );
-			$plural       = ! empty( $tax['plural_label'] ) ? (string) $tax['plural_label'] : $singular . 's';
-			$object_types = is_array( $tax['object_types'] ?? null ) && ! empty( $tax['object_types'] )
+			$singular      = ! empty( $tax['singular_label'] ) ? (string) $tax['singular_label'] : ucfirst( $slug );
+			$plural        = ! empty( $tax['plural_label'] ) ? (string) $tax['plural_label'] : $singular . 's';
+			$object_types  = is_array( $tax['object_types'] ?? null ) && ! empty( $tax['object_types'] )
 				? array_values( array_map( 'sanitize_key', $tax['object_types'] ) )
 				: array( 'post' );
-			$rewrite_cfg  = is_array( $tax['rewrite'] ?? null ) ? $tax['rewrite'] : array();
-			$rewrite_slug = ! empty( $rewrite_cfg['slug'] ) ? sanitize_title( (string) $rewrite_cfg['slug'] ) : $slug;
+			$rewrite_cfg   = is_array( $tax['rewrite'] ?? null ) ? $tax['rewrite'] : array();
+			$rewrite_slug  = ! empty( $rewrite_cfg['slug'] ) ? sanitize_title( (string) $rewrite_cfg['slug'] ) : $slug;
+			$custom_labels = is_array( $tax['labels'] ?? null ) ? $tax['labels'] : array();
+			$extra_args    = is_array( $tax['args'] ?? null ) ? $tax['args'] : array();
 
-			register_taxonomy(
-				$slug,
-				$object_types,
-				array(
-					'label'             => $plural,
-					'labels'            => array(
-						'name'          => $plural,
-						'singular_name' => $singular,
-					),
-					'description'       => (string) ( $tax['description'] ?? '' ),
-					'public'            => ! empty( $tax['is_public'] ),
-					'show_ui'           => true,
-					'show_in_rest'      => ! empty( $tax['show_in_rest'] ),
-					'hierarchical'      => ! empty( $tax['hierarchical'] ),
-					'show_admin_column' => ! empty( $tax['show_admin_column'] ),
-					'rewrite'           => array( 'slug' => $rewrite_slug ),
-				)
+			$tax_labels = array(
+				'name'          => $plural,
+				'singular_name' => $singular,
+				'menu_name'     => $plural,
 			);
+			foreach ( $custom_labels as $lk => $lv ) {
+				$clean_val = sanitize_text_field( (string) $lv );
+				if ( '' !== $clean_val ) {
+					$tax_labels[ sanitize_key( (string) $lk ) ] = $clean_val;
+				}
+			}
+
+			$tax_args = array(
+				'label'              => $plural,
+				'labels'             => $tax_labels,
+				'description'        => (string) ( $tax['description'] ?? '' ),
+				'public'             => ! empty( $tax['is_public'] ),
+				'show_ui'            => array_key_exists( 'show_ui', $extra_args ) ? (bool) $extra_args['show_ui'] : true,
+				'show_in_menu'       => array_key_exists( 'show_in_menu', $extra_args ) ? (bool) $extra_args['show_in_menu'] : true,
+				'show_in_rest'       => ! empty( $tax['show_in_rest'] ),
+				'hierarchical'       => ! empty( $tax['hierarchical'] ),
+				'show_admin_column'  => ! empty( $tax['show_admin_column'] ),
+				'show_in_quick_edit' => array_key_exists( 'show_in_quick_edit', $extra_args ) ? (bool) $extra_args['show_in_quick_edit'] : true,
+				'show_tagcloud'      => array_key_exists( 'show_tagcloud', $extra_args ) ? (bool) $extra_args['show_tagcloud'] : true,
+				'sort'               => ! empty( $extra_args['sort'] ),
+				'query_var'          => array_key_exists( 'query_var', $extra_args ) ? (bool) $extra_args['query_var'] : true,
+				'rewrite'            => array(
+					'slug'         => $rewrite_slug,
+					'with_front'   => array_key_exists( 'with_front', $rewrite_cfg ) ? (bool) $rewrite_cfg['with_front'] : true,
+					'hierarchical' => ! empty( $rewrite_cfg['hierarchical'] ),
+				),
+			);
+
+			if ( ! empty( $extra_args['rest_base'] ) ) {
+				$tax_args['rest_base'] = sanitize_title( (string) $extra_args['rest_base'] );
+			}
+			if ( ! empty( $extra_args['default_term_name'] ) ) {
+				$tax_args['default_term'] = array(
+					'name' => sanitize_text_field( (string) $extra_args['default_term_name'] ),
+					'slug' => ! empty( $extra_args['default_term_slug'] ) ? sanitize_title( (string) $extra_args['default_term_slug'] ) : sanitize_title( (string) $extra_args['default_term_name'] ),
+				);
+			}
+
+			register_taxonomy( $slug, $object_types, $tax_args );
 		}
 	}
 

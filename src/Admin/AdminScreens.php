@@ -138,17 +138,28 @@ final class AdminScreens {
 			$this->screen_hooks[ $records_hook ] = array( 'screen' => 'records' );
 		}
 
-		// Hidden server-routed 2-column Visual Form Editor (`?page=alkamy-custom-types-form-editor&id=...`).
-		$form_editor_hook = add_submenu_page(
-			'',
-			__( 'Form Editor', 'alkamy-custom-types' ),
-			__( 'Form Editor', 'alkamy-custom-types' ),
-			Capabilities::EDIT,
-			'alkamy-custom-types-form-editor',
-			array( $this, 'render_root' )
+		// Hidden server-routed dedicated WPDS editor screens (`?page=alkamy-custom-types-<entity>-editor[&id=<id>]`).
+		$hidden_editors = array(
+			array( 'alkamy-custom-types-post-type-editor', __( 'Post Type Editor', 'alkamy-custom-types' ), Capabilities::EDIT, 'post_type_editor' ),
+			array( 'alkamy-custom-types-taxonomy-editor', __( 'Taxonomy Editor', 'alkamy-custom-types' ), Capabilities::EDIT, 'taxonomy_editor' ),
+			array( 'alkamy-custom-types-field-group-editor', __( 'Field Group Editor', 'alkamy-custom-types' ), Capabilities::EDIT, 'field_group_editor' ),
+			array( 'alkamy-custom-types-table-editor', __( 'Custom Table Editor', 'alkamy-custom-types' ), Capabilities::MANAGE_TABLES, 'table_editor' ),
+			array( 'alkamy-custom-types-view-editor', __( 'DataView Editor', 'alkamy-custom-types' ), Capabilities::EDIT, 'view_editor' ),
+			array( 'alkamy-custom-types-options-page-editor', __( 'Options Page Editor', 'alkamy-custom-types' ), Capabilities::EDIT, 'options_page_editor' ),
+			array( 'alkamy-custom-types-form-editor', __( 'Form Editor', 'alkamy-custom-types' ), Capabilities::EDIT, 'form_editor' ),
 		);
-		if ( is_string( $form_editor_hook ) ) {
-			$this->screen_hooks[ $form_editor_hook ] = array( 'screen' => 'form_editor' );
+		foreach ( $hidden_editors as $ed ) {
+			$ed_hook = add_submenu_page(
+				'',
+				$ed[1],
+				$ed[1],
+				$ed[2],
+				$ed[0],
+				array( $this, 'render_root' )
+			);
+			if ( is_string( $ed_hook ) ) {
+				$this->screen_hooks[ $ed_hook ] = array( 'screen' => $ed[3] );
+			}
 		}
 
 		// Add a "DataView" companion submenu under every Alkamy-managed CPT.
@@ -259,9 +270,20 @@ final class AdminScreens {
 			$screen_cfg['targetSlug'] = isset( $_GET['target'] ) ? sanitize_key( wp_unslash( $_GET['target'] ) ) : '';
 		}
 
-		if ( 'form_editor' === $screen_cfg['screen'] ) {
+		$editor_screens = array(
+			'post_type_editor',
+			'taxonomy_editor',
+			'field_group_editor',
+			'table_editor',
+			'view_editor',
+			'options_page_editor',
+			'form_editor',
+		);
+		if ( in_array( $screen_cfg['screen'], $editor_screens, true ) ) {
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			$screen_cfg['formId'] = isset( $_GET['id'] ) ? absint( wp_unslash( $_GET['id'] ) ) : 0;
+			$entity_id              = isset( $_GET['id'] ) ? absint( wp_unslash( $_GET['id'] ) ) : 0;
+			$screen_cfg['entityId'] = $entity_id;
+			$screen_cfg['formId']   = $entity_id;
 		}
 
 		$asset_file = ALKAMY_CUSTOM_TYPES_DIR . 'build/index.asset.php';
@@ -311,16 +333,22 @@ final class AdminScreens {
 				'adminUrl'   => admin_url( 'admin.php' ),
 				'recordsUrl' => admin_url( 'admin.php?page=alkamy-custom-types-records' ),
 				'urls'       => array(
-					'overview'     => admin_url( 'admin.php?page=' . self::TOP_SLUG ),
-					'postTypes'    => admin_url( 'admin.php?page=alkamy-custom-types-post-types' ),
-					'taxonomies'   => admin_url( 'admin.php?page=alkamy-custom-types-taxonomies' ),
-					'fieldGroups'  => admin_url( 'admin.php?page=alkamy-custom-types-field-groups' ),
-					'tables'       => admin_url( 'admin.php?page=alkamy-custom-types-tables' ),
-					'views'        => admin_url( 'admin.php?page=alkamy-custom-types-views' ),
-					'optionsPages' => admin_url( 'admin.php?page=alkamy-custom-types-options-pages' ),
-					'forms'        => admin_url( 'admin.php?page=alkamy-custom-types-forms' ),
-					'formEditor'   => admin_url( 'admin.php?page=alkamy-custom-types-form-editor' ),
-					'settings'     => admin_url( 'admin.php?page=alkamy-custom-types-settings' ),
+					'overview'          => admin_url( 'admin.php?page=' . self::TOP_SLUG ),
+					'postTypes'         => admin_url( 'admin.php?page=alkamy-custom-types-post-types' ),
+					'postTypeEditor'    => admin_url( 'admin.php?page=alkamy-custom-types-post-type-editor' ),
+					'taxonomies'        => admin_url( 'admin.php?page=alkamy-custom-types-taxonomies' ),
+					'taxonomyEditor'    => admin_url( 'admin.php?page=alkamy-custom-types-taxonomy-editor' ),
+					'fieldGroups'       => admin_url( 'admin.php?page=alkamy-custom-types-field-groups' ),
+					'fieldGroupEditor'  => admin_url( 'admin.php?page=alkamy-custom-types-field-group-editor' ),
+					'tables'            => admin_url( 'admin.php?page=alkamy-custom-types-tables' ),
+					'tableEditor'       => admin_url( 'admin.php?page=alkamy-custom-types-table-editor' ),
+					'views'             => admin_url( 'admin.php?page=alkamy-custom-types-views' ),
+					'viewEditor'        => admin_url( 'admin.php?page=alkamy-custom-types-view-editor' ),
+					'optionsPages'      => admin_url( 'admin.php?page=alkamy-custom-types-options-pages' ),
+					'optionsPageEditor' => admin_url( 'admin.php?page=alkamy-custom-types-options-page-editor' ),
+					'forms'             => admin_url( 'admin.php?page=alkamy-custom-types-forms' ),
+					'formEditor'        => admin_url( 'admin.php?page=alkamy-custom-types-form-editor' ),
+					'settings'          => admin_url( 'admin.php?page=alkamy-custom-types-settings' ),
 				),
 				'canManage'  => current_user_can( Capabilities::MANAGE ) || current_user_can( 'manage_options' ),
 				'canEdit'    => current_user_can( Capabilities::EDIT ) || current_user_can( 'manage_options' ),
