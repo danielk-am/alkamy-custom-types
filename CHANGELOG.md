@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1 — 2026-12-25
+
+- Fixed horizontal and vertical layout shift when inline-editing DataViews cells in `RecordsScreen` by rendering text, number, date, email, URL, and select editors inside an anchored WPDS `Popover` while keeping the cell trigger anchored in place.
+
 ## 1.3.0 — 2026-12-25
 
 - Added classic `edit.php?post_type=*` list screen replacement (per-post-type toggle in Post Type Editor Visibility tab and site-wide picker in Tools & Settings for any core or third-party post type) with native sidebar menu highlighting (`parent_file` / `submenu_file`) and a `?classic=1` escape hatch.
