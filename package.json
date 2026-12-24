@@ -1,0 +1,34 @@
+{
+	"name": "alkamy-custom-types",
+	"version": "1.0.0",
+	"private": true,
+	"description": "WPDS admin UI, Block Editor custom fields panel, Gutenberg custom-form block, and frontend form styles for Alkamy Custom Types.",
+	"scripts": {
+		"build": "wp-scripts build --output-path=build",
+		"start": "wp-scripts start --output-path=build",
+		"lint:js": "wp-scripts lint-js assets/src blocks",
+		"lint:css": "wp-scripts lint-style \"assets/src/**/*.scss\"",
+		"test": "vitest run"
+	},
+	"dependencies": {
+		"@wordpress/admin-ui": "^3.4.1",
+		"@wordpress/api-fetch": "^8.4.1",
+		"@wordpress/components": "^45.2.1",
+		"@wordpress/dataviews": "^22.3.1",
+		"@wordpress/element": "^10.4.1",
+		"@wordpress/i18n": "^7.4.1",
+		"@wordpress/icons": "^21.2.1",
+		"@wordpress/theme": "^5.2.1"
+	},
+	"devDependencies": {
+		"@testing-library/jest-dom": "^8.0.0",
+		"@testing-library/react": "^16.3.3",
+		"@testing-library/user-event": "^14.6.15",
+		"@types/react": "^18.3.12",
+		"@wordpress/scripts": "^38.0.1",
+		"jsdom": "^31.3.0",
+		"typescript": "^5.7.2",
+		"vite": "^8.4.4",
+		"vitest": "^5.1.2"
+	}
+}

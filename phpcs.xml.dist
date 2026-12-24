@@ -1,0 +1,57 @@
+<?xml version="1.0"?>
+<ruleset name="Alkamy Custom Types">
+	<description>WordPress Coding Standards for Alkamy Custom Types.</description>
+
+	<file>alkamy-custom-types.php</file>
+	<file>uninstall.php</file>
+	<file>src</file>
+
+	<arg value="ps"/>
+	<arg name="colors"/>
+	<arg name="extensions" value="php"/>
+	<arg name="basepath" value="."/>
+
+	<config name="minimum_wp_version" value="6.9"/>
+	<config name="testVersion" value="8.1-"/>
+
+	<rule ref="WordPress">
+		<exclude name="WordPress.Files.FileName.InvalidClassFileName"/>
+		<exclude name="WordPress.Files.FileName.NotHyphenatedLowercase"/>
+	</rule>
+
+	<rule ref="WordPress.WP.I18n">
+		<properties>
+			<property name="text_domain" type="array">
+				<element value="alkamy-custom-types"/>
+			</property>
+		</properties>
+	</rule>
+
+	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
+		<properties>
+			<property name="prefixes" type="array">
+				<element value="alkamy_custom_types"/>
+				<element value="alkamy_types"/>
+				<element value="alkamy_entity"/>
+				<element value="alkamy_form"/>
+				<element value="Alkamy"/>
+				<element value="ALKAMY_CUSTOM_TYPES"/>
+			</property>
+		</properties>
+	</rule>
+
+	<rule ref="WordPress.WP.Capabilities">
+		<properties>
+			<property name="custom_capabilities" type="array">
+				<element value="read_alkamy_custom_types"/>
+				<element value="edit_alkamy_custom_types"/>
+				<element value="delete_alkamy_custom_types"/>
+				<element value="manage_alkamy_custom_types"/>
+				<element value="manage_alkamy_custom_tables"/>
+				<element value="read_alkamy_custom_type_record"/>
+				<element value="edit_alkamy_custom_type_record"/>
+				<element value="delete_alkamy_custom_type_record"/>
+			</property>
+		</properties>
+	</rule>
+</ruleset>

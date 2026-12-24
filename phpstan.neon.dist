@@ -1,0 +1,11 @@
+parameters:
+	level: 6
+	paths:
+		- alkamy-custom-types.php
+		- uninstall.php
+		- src
+	bootstrapFiles:
+		- tests/phpunit/Stubs/phpstan-autoload.php
+	treatPhpDocTypesAsCertain: false
+	parallel:
+		maximumNumberOfProcesses: 1

@@ -1,0 +1,29 @@
+name: Plugin QA
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  static:
+    uses: danielk-am/wp-plugin-qa/.github/workflows/static.yml@main
+    with:
+      slug: alkamy-custom-types
+      main-file: alkamy-custom-types.php
+      woo: false
+  runtime:
+    needs: static
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - php: '8.3'
+            wp: 'latest'
+    uses: danielk-am/wp-plugin-qa/.github/workflows/runtime.yml@main
+    with:
+      slug: alkamy-custom-types
+      woo: false
+      php: ${{ matrix.php }}
+      wp: ${{ matrix.wp }}
