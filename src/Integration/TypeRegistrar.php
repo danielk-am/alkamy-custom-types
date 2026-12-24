@@ -1,0 +1,654 @@
+<?php
+/**
+ * Dynamic runtime registration for CPTs, Taxonomies, Post Meta, Block Bindings, and Classic Meta Boxes.
+ *
+ * @package Alkamy\CustomTypes
+ */
+
+declare(strict_types=1);
+
+namespace Alkamy\CustomTypes\Integration;
+
+use Alkamy\CustomTypes\DataStore\SchemaRepository;
+use Alkamy\CustomTypes\Service\FieldSanitizer;
+use Alkamy\CustomTypes\Service\RelationService;
+use Alkamy\CustomTypes\Service\SettingsService;
+
+/**
+ * Registers active post types, taxonomies, meta keys, and Block Bindings at runtime.
+ */
+final class TypeRegistrar {
+	/**
+	 * Option flag triggering a one-time rewrite flush on next init.
+	 */
+	public const FLUSH_REWRITE_OPTION = 'alkamy_custom_types_flush_rewrite';
+
+	/**
+	 * Schema repository.
+	 *
+	 * @var SchemaRepository
+	 */
+	private SchemaRepository $repository;
+
+	/**
+	 * Field sanitizer.
+	 *
+	 * @var FieldSanitizer
+	 */
+	private FieldSanitizer $sanitizer;
+
+	/**
+	 * Relation service.
+	 *
+	 * @var RelationService
+	 */
+	private RelationService $relations;
+
+	/**
+	 * Settings service.
+	 *
+	 * @var SettingsService
+	 */
+	private SettingsService $settings;
+
+	/**
+	 * Constructor.
+	 *
+	 * @param SchemaRepository $repository Schema repository.
+	 * @param FieldSanitizer   $sanitizer  Field sanitizer.
+	 * @param RelationService  $relations  Relation service.
+	 * @param SettingsService  $settings   Settings service.
+	 */
+	public function __construct(
+		SchemaRepository $repository,
+		FieldSanitizer $sanitizer,
+		RelationService $relations,
+		SettingsService $settings
+	) {
+		$this->repository = $repository;
+		$this->sanitizer  = $sanitizer;
+		$this->relations  = $relations;
+		$this->settings   = $settings;
+	}
+
+	/**
+	 * Hook into WordPress lifecycle.
+	 *
+	 * @return void
+	 */
+	public function register_hooks(): void {
+		add_action( 'init', array( $this, 'register_all' ), 5 );
+		add_action( 'init', array( $this, 'maybe_flush_rewrites' ), 99 );
+		add_action( 'add_meta_boxes', array( $this, 'register_classic_meta_boxes' ) );
+		add_action( 'save_post', array( $this, 'save_classic_meta_box' ), 10, 2 );
+	}
+
+	/**
+	 * Flag rewrite rules to flush on the next init pass.
+	 *
+	 * @return void
+	 */
+	public static function schedule_rewrite_flush(): void {
+		update_option( self::FLUSH_REWRITE_OPTION, 1, false );
+	}
+
+	/**
+	 * Register active post types, taxonomies, meta keys, and Block Bindings source.
+	 *
+	 * @return void
+	 */
+	public function register_all(): void {
+		$this->register_post_types();
+		$this->register_taxonomies();
+		$this->register_field_meta();
+		$this->register_block_bindings();
+	}
+
+	/**
+	 * Flush rewrite rules once when scheduled.
+	 *
+	 * @return void
+	 */
+	public function maybe_flush_rewrites(): void {
+		if ( ! get_option( self::FLUSH_REWRITE_OPTION ) ) {
+			return;
+		}
+		delete_option( self::FLUSH_REWRITE_OPTION );
+		if ( function_exists( 'flush_rewrite_rules' ) ) {
+			flush_rewrite_rules( false );
+		}
+	}
+
+	/**
+	 * Return all active Field Groups whose location rules match a given target.
+	 *
+	 * @param string $kind Target kind: post_type | taxonomy | options_page | custom_table | user.
+	 * @param string $slug Target slug (e.g. 'portfolio', 'site-settings').
+	 * @return array<int, array<string, mixed>>
+	 */
+	public function get_field_groups_for_target( string $kind, string $slug ): array {
+		$groups  = $this->repository->all( 'field_groups', true );
+		$matched = array();
+
+		foreach ( $groups as $group ) {
+			$rules = is_array( $group['location_rules'] ?? null ) ? $group['location_rules'] : array();
+			if ( $this->matches_location( $rules, $kind, $slug ) ) {
+				$matched[] = $group;
+			}
+		}
+
+		return $matched;
+	}
+
+	/**
+	 * Return flat list of allowlisted field definitions for a target.
+	 *
+	 * @param string $kind Target kind.
+	 * @param string $slug Target slug.
+	 * @return array<int, array<string, mixed>>
+	 */
+	public function get_fields_for_target( string $kind, string $slug ): array {
+		$groups = $this->get_field_groups_for_target( $kind, $slug );
+		$fields = array();
+		$seen   = array();
+
+		foreach ( $groups as $group ) {
+			$list = is_array( $group['fields'] ?? null ) ? $group['fields'] : array();
+			foreach ( $list as $field ) {
+				if ( ! is_array( $field ) || ! FieldSanitizer::is_exposable( $field ) ) {
+					continue;
+				}
+				$name = (string) ( $field['name'] ?? '' );
+				if ( '' === $name || isset( $seen[ $name ] ) ) {
+					continue;
+				}
+				$seen[ $name ] = true;
+				$fields[]      = $field;
+			}
+		}
+
+		return $fields;
+	}
+
+	/**
+	 * Evaluate location rules against a target kind and slug.
+	 *
+	 * @param array<int, mixed> $rules Location rule rows ({param, operator, value}).
+	 * @param string            $kind  Target kind.
+	 * @param string            $slug  Target slug.
+	 * @return bool
+	 */
+	public function matches_location( array $rules, string $kind, string $slug ): bool {
+		if ( empty( $rules ) ) {
+			return false;
+		}
+		foreach ( $rules as $rule ) {
+			if ( ! is_array( $rule ) ) {
+				continue;
+			}
+			$param    = sanitize_key( (string) ( $rule['param'] ?? '' ) );
+			$operator = (string) ( $rule['operator'] ?? '==' );
+			$value    = sanitize_key( (string) ( $rule['value'] ?? '' ) );
+			if ( $param !== $kind ) {
+				continue;
+			}
+			$equals = ( 'all' === $value || sanitize_key( $slug ) === $value );
+			if ( '!=' === $operator ) {
+				if ( ! $equals ) {
+					return true;
+				}
+			} elseif ( $equals ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Register active Custom Post Types via register_post_type().
+	 *
+	 * @return void
+	 */
+	private function register_post_types(): void {
+		if ( ! function_exists( 'register_post_type' ) ) {
+			return;
+		}
+
+		foreach ( $this->repository->all( 'post_types', true ) as $cpt ) {
+			$slug = sanitize_key( (string) ( $cpt['slug'] ?? '' ) );
+			if ( '' === $slug || strlen( $slug ) > 20 || post_type_exists( $slug ) ) {
+				continue;
+			}
+
+			$singular = ! empty( $cpt['singular_label'] ) ? (string) $cpt['singular_label'] : ucfirst( $slug );
+			$plural   = ! empty( $cpt['plural_label'] ) ? (string) $cpt['plural_label'] : $singular . 's';
+			$supports = is_array( $cpt['supports'] ?? null ) && ! empty( $cpt['supports'] )
+				? array_values( array_map( 'sanitize_key', $cpt['supports'] ) )
+				: array( 'title', 'editor', 'thumbnail', 'custom-fields' );
+
+			if ( ! in_array( 'custom-fields', $supports, true ) ) {
+				$supports[] = 'custom-fields';
+			}
+
+			$rewrite_cfg  = is_array( $cpt['rewrite'] ?? null ) ? $cpt['rewrite'] : array();
+			$rewrite_slug = ! empty( $rewrite_cfg['slug'] ) ? sanitize_title( (string) $rewrite_cfg['slug'] ) : $slug;
+
+			$args = array(
+				'label'         => $plural,
+				'labels'        => array(
+					'name'          => $plural,
+					'singular_name' => $singular,
+					'add_new_item'  => sprintf(
+						/* translators: %s: singular post type label */
+						__( 'Add New %s', 'alkamy-custom-types' ),
+						$singular
+					),
+					'edit_item'     => sprintf(
+						/* translators: %s: singular post type label */
+						__( 'Edit %s', 'alkamy-custom-types' ),
+						$singular
+					),
+					'all_items'     => sprintf(
+						/* translators: %s: plural post type label */
+						__( 'All %s', 'alkamy-custom-types' ),
+						$plural
+					),
+				),
+				'description'   => (string) ( $cpt['description'] ?? '' ),
+				'public'        => ! empty( $cpt['is_public'] ),
+				'show_ui'       => true,
+				'show_in_menu'  => true,
+				'show_in_rest'  => ! empty( $cpt['show_in_rest'] ),
+				'has_archive'   => ! empty( $cpt['has_archive'] ),
+				'hierarchical'  => ! empty( $cpt['hierarchical'] ),
+				'menu_icon'     => ! empty( $cpt['menu_icon'] ) ? (string) $cpt['menu_icon'] : 'dashicons-admin-post',
+				'menu_position' => max( 5, (int) ( $cpt['menu_position'] ?? 25 ) ),
+				'supports'      => $supports,
+				'taxonomies'    => is_array( $cpt['taxonomies'] ?? null ) ? array_values( array_map( 'sanitize_key', $cpt['taxonomies'] ) ) : array(),
+				'rewrite'       => array( 'slug' => $rewrite_slug ),
+			);
+
+			register_post_type( $slug, $args );
+		}
+	}
+
+	/**
+	 * Register active Custom Taxonomies via register_taxonomy().
+	 *
+	 * @return void
+	 */
+	private function register_taxonomies(): void {
+		if ( ! function_exists( 'register_taxonomy' ) ) {
+			return;
+		}
+
+		foreach ( $this->repository->all( 'taxonomies', true ) as $tax ) {
+			$slug = sanitize_key( (string) ( $tax['slug'] ?? '' ) );
+			if ( '' === $slug || strlen( $slug ) > 32 || taxonomy_exists( $slug ) ) {
+				continue;
+			}
+
+			$singular     = ! empty( $tax['singular_label'] ) ? (string) $tax['singular_label'] : ucfirst( $slug );
+			$plural       = ! empty( $tax['plural_label'] ) ? (string) $tax['plural_label'] : $singular . 's';
+			$object_types = is_array( $tax['object_types'] ?? null ) && ! empty( $tax['object_types'] )
+				? array_values( array_map( 'sanitize_key', $tax['object_types'] ) )
+				: array( 'post' );
+			$rewrite_cfg  = is_array( $tax['rewrite'] ?? null ) ? $tax['rewrite'] : array();
+			$rewrite_slug = ! empty( $rewrite_cfg['slug'] ) ? sanitize_title( (string) $rewrite_cfg['slug'] ) : $slug;
+
+			register_taxonomy(
+				$slug,
+				$object_types,
+				array(
+					'label'             => $plural,
+					'labels'            => array(
+						'name'          => $plural,
+						'singular_name' => $singular,
+					),
+					'description'       => (string) ( $tax['description'] ?? '' ),
+					'public'            => ! empty( $tax['is_public'] ),
+					'show_ui'           => true,
+					'show_in_rest'      => ! empty( $tax['show_in_rest'] ),
+					'hierarchical'      => ! empty( $tax['hierarchical'] ),
+					'show_admin_column' => ! empty( $tax['show_admin_column'] ),
+					'rewrite'           => array( 'slug' => $rewrite_slug ),
+				)
+			);
+		}
+	}
+
+	/**
+	 * Register post meta keys for active post_type field groups so REST & Block Editor stay in sync.
+	 *
+	 * @return void
+	 */
+	private function register_field_meta(): void {
+		if ( ! function_exists( 'register_post_meta' ) ) {
+			return;
+		}
+
+		foreach ( $this->repository->all( 'field_groups', true ) as $group ) {
+			$rules  = is_array( $group['location_rules'] ?? null ) ? $group['location_rules'] : array();
+			$fields = is_array( $group['fields'] ?? null ) ? $group['fields'] : array();
+
+			$post_types = array();
+			foreach ( $rules as $rule ) {
+				if ( is_array( $rule ) && 'post_type' === ( $rule['param'] ?? '' ) && '!=' !== ( $rule['operator'] ?? '==' ) ) {
+					$pt = sanitize_key( (string) ( $rule['value'] ?? '' ) );
+					if ( '' !== $pt ) {
+						$post_types[] = ( 'all' === $pt ) ? '' : $pt;
+					}
+				}
+			}
+			if ( empty( $post_types ) ) {
+				continue;
+			}
+
+			foreach ( array_unique( $post_types ) as $post_type ) {
+				foreach ( $fields as $field ) {
+					if ( ! is_array( $field ) || ! FieldSanitizer::is_exposable( $field ) || empty( $field['show_in_rest'] ) ) {
+						continue;
+					}
+					$name = (string) ( $field['name'] ?? '' );
+					if ( '' === $name ) {
+						continue;
+					}
+					$meta_type = $this->meta_schema_type( (string) ( $field['type'] ?? 'text' ) );
+					$args      = array(
+						'single'        => true,
+						'type'          => $meta_type,
+						'show_in_rest'  => 'array' === $meta_type ? array(
+							'schema' => array(
+								'type'  => 'array',
+								'items' => array( 'type' => array( 'string', 'number', 'integer', 'boolean', 'object' ) ),
+							),
+						) : true,
+						'auth_callback' => static fn(): bool => current_user_can( 'edit_posts' ),
+					);
+					register_post_meta( $post_type, $name, $args );
+				}
+			}
+		}
+	}
+
+	/**
+	 * Register native WordPress 6.9+ Block Bindings source `alkamy/field`.
+	 *
+	 * @return void
+	 */
+	private function register_block_bindings(): void {
+		$cfg = $this->settings->get();
+		if ( empty( $cfg['enable_block_bindings'] ) || ! function_exists( 'register_block_bindings_source' ) ) {
+			return;
+		}
+
+		register_block_bindings_source(
+			'alkamy/field',
+			array(
+				'label'              => __( 'Alkamy Custom Field', 'alkamy-custom-types' ),
+				'uses_context'       => array( 'postId', 'postType' ),
+				'get_value_callback' => array( $this, 'resolve_block_binding_value' ),
+			)
+		);
+	}
+
+	/**
+	 * Resolve a bound custom field value safely for WordPress Block Bindings.
+	 *
+	 * Only returns values for fields explicitly marked `allow_in_bindings => true` and never password fields.
+	 *
+	 * @param array<string, mixed> $source_args    Binding args (`key`, optional `options_page`).
+	 * @param mixed                $block_instance WP_Block instance.
+	 * @param string               $attribute_name Target block attribute name.
+	 * @return mixed
+	 */
+	public function resolve_block_binding_value( array $source_args, $block_instance, string $attribute_name ) {
+		$field_name = sanitize_key( (string) ( $source_args['key'] ?? '' ) );
+		if ( '' === $field_name ) {
+			return null;
+		}
+
+		// Options Page binding mode.
+		if ( ! empty( $source_args['options_page'] ) ) {
+			$page_slug = sanitize_key( (string) $source_args['options_page'] );
+			$fields    = $this->get_fields_for_target( 'options_page', $page_slug );
+			$matched   = $this->find_bindable_field( $fields, $field_name );
+			if ( null === $matched ) {
+				return null;
+			}
+			$page = $this->repository->find_by_slug( 'options_pages', $page_slug );
+			$vals = is_array( $page['values'] ?? null ) ? $page['values'] : array();
+			return $this->format_bound_value( $matched, $vals[ $field_name ] ?? null, $attribute_name );
+		}
+
+		$context   = ( is_object( $block_instance ) && isset( $block_instance->context ) && is_array( $block_instance->context ) ) ? $block_instance->context : array();
+		$post_id   = (int) ( $context['postId'] ?? get_the_ID() );
+		$post_type = (string) ( $context['postType'] ?? ( $post_id > 0 ? get_post_type( $post_id ) : '' ) );
+		if ( $post_id <= 0 || '' === $post_type ) {
+			return null;
+		}
+
+		$fields  = $this->get_fields_for_target( 'post_type', $post_type );
+		$matched = $this->find_bindable_field( $fields, $field_name );
+		if ( null === $matched ) {
+			return null;
+		}
+
+		$raw = get_post_meta( $post_id, $field_name, true );
+		return $this->format_bound_value( $matched, $raw, $attribute_name );
+	}
+
+	/**
+	 * Register classic meta boxes for non-Block Editor post editing fallback.
+	 *
+	 * @param string $post_type Current screen post type.
+	 * @return void
+	 */
+	public function register_classic_meta_boxes( string $post_type ): void {
+		$groups = $this->get_field_groups_for_target( 'post_type', $post_type );
+		foreach ( $groups as $group ) {
+			add_meta_box(
+				'alkamy_types_group_' . (int) $group['id'],
+				(string) $group['title'],
+				array( $this, 'render_classic_meta_box' ),
+				$post_type,
+				in_array( $group['position'], array( 'normal', 'side', 'advanced' ), true ) ? (string) $group['position'] : 'normal',
+				in_array( $group['priority'], array( 'high', 'core', 'default', 'low' ), true ) ? (string) $group['priority'] : 'high',
+				array( 'group' => $group )
+			);
+		}
+	}
+
+	/**
+	 * Render clean classic meta box fields with nonce protection.
+	 *
+	 * @param \WP_Post             $post Current post.
+	 * @param array<string, mixed> $box  Meta box args.
+	 * @return void
+	 */
+	public function render_classic_meta_box( \WP_Post $post, array $box ): void {
+		$group = is_array( $box['args']['group'] ?? null ) ? $box['args']['group'] : array();
+		if ( empty( $group ) ) {
+			return;
+		}
+
+		wp_nonce_field( 'alkamy_types_meta_save_' . $post->ID, 'alkamy_types_meta_nonce' );
+		$fields = is_array( $group['fields'] ?? null ) ? $group['fields'] : array();
+
+		echo '<div class="alkamy-classic-metabox" style="display:grid;gap:12px;">';
+		foreach ( $fields as $field ) {
+			if ( ! is_array( $field ) || ! FieldSanitizer::is_exposable( $field ) ) {
+				continue;
+			}
+			$name  = (string) ( $field['name'] ?? '' );
+			$label = (string) ( $field['label'] ?? $name );
+			$type  = (string) ( $field['type'] ?? 'text' );
+			$val   = get_post_meta( $post->ID, $name, true );
+			$id    = 'alkamy_field_' . sanitize_html_class( $name );
+
+			echo '<div>';
+			echo '<label for="' . esc_attr( $id ) . '" style="display:block;font-weight:600;margin-bottom:4px;">' . esc_html( $label ) . '</label>';
+
+			if ( in_array( $type, array( 'textarea', 'wysiwyg', 'code' ), true ) ) {
+				echo '<textarea id="' . esc_attr( $id ) . '" name="alkamy_fields[' . esc_attr( $name ) . ']" rows="3" class="widefat">' . esc_textarea( is_scalar( $val ) ? (string) $val : '' ) . '</textarea>';
+			} elseif ( 'toggle' === $type ) {
+				echo '<input type="hidden" name="alkamy_fields[' . esc_attr( $name ) . ']" value="0" />';
+				echo '<label><input type="checkbox" id="' . esc_attr( $id ) . '" name="alkamy_fields[' . esc_attr( $name ) . ']" value="1" ' . checked( ! empty( $val ), true, false ) . ' /> ' . esc_html__( 'Enabled', 'alkamy-custom-types' ) . '</label>';
+			} elseif ( in_array( $type, array( 'select', 'radio' ), true ) && ! empty( $field['choices'] ) && is_array( $field['choices'] ) ) {
+				echo '<select id="' . esc_attr( $id ) . '" name="alkamy_fields[' . esc_attr( $name ) . ']" class="widefat">';
+				echo '<option value="">' . esc_html__( '— Select —', 'alkamy-custom-types' ) . '</option>';
+				foreach ( $field['choices'] as $ck => $cv ) {
+					echo '<option value="' . esc_attr( (string) $ck ) . '" ' . selected( (string) $val, (string) $ck, false ) . '>' . esc_html( (string) $cv ) . '</option>';
+				}
+				echo '</select>';
+			} elseif ( in_array( $type, array( 'group', 'repeater', 'flexible_content', 'link', 'gallery', 'relationship', 'multi_select', 'checkbox' ), true ) ) {
+				$json_val = is_string( $val ) ? $val : (string) wp_json_encode( ! empty( $val ) ? $val : array() );
+				echo '<textarea id="' . esc_attr( $id ) . '" name="alkamy_fields_json[' . esc_attr( $name ) . ']" rows="3" class="widefat code">' . esc_textarea( $json_val ) . '</textarea>';
+			} else {
+				$input_type = match ( $type ) {
+					'email'    => 'email',
+					'url'      => 'url',
+					'number', 'range' => 'number',
+					'date'     => 'date',
+					'time'     => 'time',
+					'color'    => 'color',
+					default    => 'text',
+				};
+				echo '<input type="' . esc_attr( $input_type ) . '" id="' . esc_attr( $id ) . '" name="alkamy_fields[' . esc_attr( $name ) . ']" value="' . esc_attr( is_scalar( $val ) ? (string) $val : '' ) . '" class="widefat" />';
+			}
+
+			if ( ! empty( $field['instructions'] ) ) {
+				echo '<p class="description">' . esc_html( (string) $field['instructions'] ) . '</p>';
+			}
+			echo '</div>';
+		}
+		echo '</div>';
+	}
+
+	/**
+	 * Persist classic meta box fields securely on save_post.
+	 *
+	 * @param int      $post_id Post ID.
+	 * @param \WP_Post $post    Post object.
+	 * @return void
+	 */
+	public function save_classic_meta_box( int $post_id, \WP_Post $post ): void {
+		if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) {
+			return;
+		}
+		if ( ! isset( $_POST['alkamy_types_meta_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['alkamy_types_meta_nonce'] ) ), 'alkamy_types_meta_save_' . $post_id ) ) {
+			return;
+		}
+		if ( ! current_user_can( 'edit_post', $post_id ) ) {
+			return;
+		}
+
+		$fields = $this->get_fields_for_target( 'post_type', $post->post_type );
+		if ( empty( $fields ) ) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$raw_scalar = isset( $_POST['alkamy_fields'] ) && is_array( $_POST['alkamy_fields'] ) ? wp_unslash( $_POST['alkamy_fields'] ) : array();
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$raw_json = isset( $_POST['alkamy_fields_json'] ) && is_array( $_POST['alkamy_fields_json'] ) ? wp_unslash( $_POST['alkamy_fields_json'] ) : array();
+
+		foreach ( $fields as $field ) {
+			$name = (string) $field['name'];
+			if ( array_key_exists( $name, $raw_json ) ) {
+				$decoded = json_decode( (string) $raw_json[ $name ], true );
+				$val     = is_array( $decoded ) ? $decoded : array();
+			} elseif ( array_key_exists( $name, $raw_scalar ) ) {
+				$val = $raw_scalar[ $name ];
+			} else {
+				continue;
+			}
+
+			$clean = $this->sanitizer->sanitize_value( $field, $val );
+			if ( is_wp_error( $clean ) ) {
+				continue;
+			}
+
+			update_post_meta( $post_id, $name, $clean );
+
+			if ( 'relationship' === $field['type'] && is_array( $clean ) ) {
+				$this->relations->sync(
+					(string) $field['key'],
+					'post',
+					$post_id,
+					'post',
+					array_map( 'intval', $clean ),
+					! empty( $field['bidirectional'] )
+				);
+			}
+		}
+	}
+
+	/**
+	 * Locate a bindable field definition by name.
+	 *
+	 * @param array<int, array<string, mixed>> $fields     Allowed fields.
+	 * @param string                           $field_name Field name.
+	 * @return array<string, mixed>|null
+	 */
+	private function find_bindable_field( array $fields, string $field_name ): ?array {
+		foreach ( $fields as $field ) {
+			if ( ( $field['name'] ?? '' ) === $field_name && ! empty( $field['allow_in_bindings'] ) && FieldSanitizer::is_exposable( $field ) ) {
+				return $field;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Format a field value for the requested Block Binding attribute.
+	 *
+	 * @param array<string, mixed> $field          Field schema.
+	 * @param mixed                $raw            Stored value.
+	 * @param string               $attribute_name Block attribute name (url, alt, content, text).
+	 * @return mixed
+	 */
+	private function format_bound_value( array $field, $raw, string $attribute_name ) {
+		if ( null === $raw || '' === $raw ) {
+			return null;
+		}
+		if ( 'image' === $field['type'] ) {
+			$attachment_id = absint( $raw );
+			if ( $attachment_id <= 0 ) {
+				return null;
+			}
+			if ( 'alt' === $attribute_name ) {
+				return (string) get_post_meta( $attachment_id, '_wp_attachment_image_alt', true );
+			}
+			$img_url = wp_get_attachment_image_url( $attachment_id, 'full' );
+			return is_string( $img_url ) && '' !== $img_url ? $img_url : null;
+		}
+		if ( 'link' === $field['type'] && is_array( $raw ) ) {
+			if ( 'url' === $attribute_name ) {
+				return (string) ( $raw['url'] ?? '' );
+			}
+			return (string) ( $raw['title'] ?? $raw['url'] ?? '' );
+		}
+		if ( 'toggle' === $field['type'] ) {
+			return ! empty( $raw ) ? __( 'Yes', 'alkamy-custom-types' ) : __( 'No', 'alkamy-custom-types' );
+		}
+		return is_scalar( $raw ) ? (string) $raw : null;
+	}
+
+	/**
+	 * Map Alkamy field type to WordPress register_post_meta schema type.
+	 *
+	 * @param string $type Field type.
+	 * @return string
+	 */
+	private function meta_schema_type( string $type ): string {
+		return match ( $type ) {
+			'number', 'range' => 'number',
+			'toggle'          => 'boolean',
+			'image', 'file', 'post_object', 'taxonomy_term', 'user' => 'integer',
+			'multi_select', 'checkbox', 'gallery', 'relationship', 'repeater', 'flexible_content' => 'array',
+			'link', 'group'   => 'object',
+			default           => 'string',
+		};
+	}
+}

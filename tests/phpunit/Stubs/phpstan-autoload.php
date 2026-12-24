@@ -7,6 +7,12 @@
 
 declare(strict_types=1);
 
+if ( ! defined( 'ARRAY_A' ) ) {
+	define( 'ARRAY_A', 'ARRAY_A' );
+}
+if ( ! defined( 'HOUR_IN_SECONDS' ) ) {
+	define( 'HOUR_IN_SECONDS', 3600 );
+}
 if ( ! defined( 'ALKAMY_CUSTOM_TYPES_VERSION' ) ) {
 	define( 'ALKAMY_CUSTOM_TYPES_VERSION', '1.0.0' );
 }
