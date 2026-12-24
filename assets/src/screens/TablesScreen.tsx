@@ -6,13 +6,15 @@ import { Button, Notice } from '@wordpress/components';
 import { apiDelete, apiGet, apiPost, buildQuery, type ListResponse } from '../api';
 import type { BootConfig, CustomTableItem } from '../types';
 import { PluginFooter } from '../components/PluginFooter';
-import { StatusBadge } from '../components/SelectField';
+import { ConfirmDeleteModal, StatusBadge } from '../components/SelectField';
 
 export function TablesScreen( { boot }: { boot: BootConfig } ) {
 	const [ items, setItems ] = useState<CustomTableItem[]>( [] );
 	const [ total, setTotal ] = useState( 0 );
 	const [ totalPages, setTotalPages ] = useState( 1 );
 	const [ loading, setLoading ] = useState( true );
+	const [ deleting, setDeleting ] = useState( false );
+	const [ pendingDelete, setPendingDelete ] = useState<CustomTableItem[] | null>( null );
 	const [ notice, setNotice ] = useState<{ status: 'success' | 'error'; message: string } | null>( null );
 
 	const [ view, setView ] = useState<View>( {
@@ -20,7 +22,7 @@ export function TablesScreen( { boot }: { boot: BootConfig } ) {
 		page: 1,
 		perPage: 20,
 		search: '',
-		fields: [ 'table_name', 'col_count', 'row_count', 'provisioned', 'status' ],
+		fields: [ 'table_name', 'row_count', 'provisioned', 'status' ],
 		titleField: 'plural_label',
 	} );
 
@@ -33,7 +35,7 @@ export function TablesScreen( { boot }: { boot: BootConfig } ) {
 			setTotal( res.total );
 			setTotalPages( Math.max( 1, res.total_pages ) );
 		} catch ( err: unknown ) {
-			setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Failed to load custom tables.', 'alkamy-custom-types' ) } );
+			setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Could not load custom tables.', 'alkamy-custom-types' ) } );
 		} finally {
 			setLoading( false );
 		}
@@ -43,21 +45,46 @@ export function TablesScreen( { boot }: { boot: BootConfig } ) {
 		load();
 	}, [ load ] );
 
+	const confirmDelete = async () => {
+		if ( ! pendingDelete?.length ) {
+			return;
+		}
+		setDeleting( true );
+		try {
+			for ( const r of pendingDelete ) {
+				await apiDelete( `/tables/${ r.id }` );
+			}
+			setNotice( {
+				status: 'success',
+				message:
+					pendingDelete.length === 1
+						? __( 'Custom table removed.', 'alkamy-custom-types' )
+						: `${ pendingDelete.length } ${ __( 'custom tables removed.', 'alkamy-custom-types' ) }`,
+			} );
+			setPendingDelete( null );
+			await load();
+		} catch ( err: unknown ) {
+			setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Could not remove custom table.', 'alkamy-custom-types' ) } );
+		} finally {
+			setDeleting( false );
+		}
+	};
+
 	const fields = useMemo<Field<CustomTableItem>[]>(
 		() => [
 			{
 				id: 'plural_label',
-				label: __( 'Entity Table', 'alkamy-custom-types' ),
+				label: __( 'Custom Table', 'alkamy-custom-types' ),
 				enableHiding: false,
 				render: ( { item } ) => (
-					<a href={ `${ boot.urls.tableEditor }&id=${ item.id }` } style={ { fontWeight: 600, textDecoration: 'none' } }>
+					<a href={ `${ boot.urls.tableEditor }&id=${ item.id }` } className="alkamy-ct-row-title-link">
 						{ item.plural_label }
 					</a>
 				),
 			},
 			{
 				id: 'table_name',
-				label: __( 'MySQL Table', 'alkamy-custom-types' ),
+				label: __( 'Database Table', 'alkamy-custom-types' ),
 				render: ( { item } ) => <code className="alkamy-ct-code">{ item.table_name }</code>,
 			},
 			{
@@ -67,13 +94,19 @@ export function TablesScreen( { boot }: { boot: BootConfig } ) {
 			},
 			{
 				id: 'row_count',
-				label: __( 'Rows', 'alkamy-custom-types' ),
+				label: __( 'Records', 'alkamy-custom-types' ),
 				render: ( { item } ) => `${ item.row_count ?? 0 }`,
 			},
 			{
 				id: 'provisioned',
-				label: __( 'DB Sync', 'alkamy-custom-types' ),
-				render: ( { item } ) => <StatusBadge status={ item.provisioned ? 'active' : 'draft' } />,
+				label: __( 'Table Status', 'alkamy-custom-types' ),
+				render: ( { item } ) => (
+					<span>
+						{ item.provisioned
+							? __( 'Table ready', 'alkamy-custom-types' )
+							: __( 'Not created', 'alkamy-custom-types' ) }
+					</span>
+				),
 			},
 			{
 				id: 'status',
@@ -88,7 +121,7 @@ export function TablesScreen( { boot }: { boot: BootConfig } ) {
 		() => [
 			{
 				id: 'browse',
-				label: __( 'Open Records DataView', 'alkamy-custom-types' ),
+				label: __( 'View records', 'alkamy-custom-types' ),
 				isPrimary: true,
 				callback: ( rows: CustomTableItem[] ) => {
 					if ( rows[ 0 ] ) {
@@ -98,7 +131,7 @@ export function TablesScreen( { boot }: { boot: BootConfig } ) {
 			},
 			{
 				id: 'edit',
-				label: __( 'Edit Schema', 'alkamy-custom-types' ),
+				label: __( 'Edit table', 'alkamy-custom-types' ),
 				callback: ( rows: CustomTableItem[] ) => {
 					if ( rows[ 0 ] ) {
 						window.location.href = `${ boot.urls.tableEditor }&id=${ rows[ 0 ].id }`;
@@ -107,27 +140,29 @@ export function TablesScreen( { boot }: { boot: BootConfig } ) {
 			},
 			{
 				id: 'provision',
-				label: __( 'Sync DDL (dbDelta)', 'alkamy-custom-types' ),
+				label: __( 'Update table', 'alkamy-custom-types' ),
 				callback: async ( rows: CustomTableItem[] ) => {
 					const r = rows[ 0 ];
 					if ( ! r ) {
 						return;
 					}
-					await apiPost( `/tables/${ r.slug }/provision` );
-					setNotice( { status: 'success', message: `${ __( 'Provisioned table:', 'alkamy-custom-types' ) } ${ r.table_name }` } );
-					load();
+					try {
+						await apiPost( `/tables/${ r.slug }/provision` );
+						setNotice( { status: 'success', message: `${ __( 'Database table updated:', 'alkamy-custom-types' ) } ${ r.table_name }` } );
+						load();
+					} catch ( err: unknown ) {
+						setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Could not update database table.', 'alkamy-custom-types' ) } );
+					}
 				},
 			},
 			{
 				id: 'delete',
-				label: __( 'Delete Definition', 'alkamy-custom-types' ),
+				label: __( 'Delete', 'alkamy-custom-types' ),
 				isDestructive: true,
-				callback: async ( rows: CustomTableItem[] ) => {
-					for ( const r of rows ) {
-						await apiDelete( `/tables/${ r.id }` );
+				callback: ( rows: CustomTableItem[] ) => {
+					if ( rows.length ) {
+						setPendingDelete( rows );
 					}
-					setNotice( { status: 'success', message: __( 'Deleted table schema definition.', 'alkamy-custom-types' ) } );
-					load();
 				},
 			},
 		],
@@ -138,8 +173,7 @@ export function TablesScreen( { boot }: { boot: BootConfig } ) {
 		<div className="alkamy-ct-shell">
 			<Page
 				title={ __( 'Custom Tables', 'alkamy-custom-types' ) }
-				subTitle={ __( 'Design HPOS-style custom InnoDB tables with typed indexed columns, instant REST APIs, and WPDS DataViews.', 'alkamy-custom-types' ) }
-				badges={ <span className="alkamy-ct-badge alkamy-ct-badge--neutral">{ `${ total } ${ __( 'tables', 'alkamy-custom-types' ) }` }</span> }
+				subTitle={ __( 'Create dedicated database tables to store structured records outside of WordPress posts.', 'alkamy-custom-types' ) }
 				actions={
 					<Button variant="primary" size="compact" href={ boot.urls.tableEditor }>
 						{ __( 'New Custom Table', 'alkamy-custom-types' ) }
@@ -161,9 +195,30 @@ export function TablesScreen( { boot }: { boot: BootConfig } ) {
 					defaultLayouts={ { table: {}, list: {} } }
 					isLoading={ loading }
 					getItemId={ ( item ) => String( item.id ) }
+					empty={
+						<div className="alkamy-ct-dataviews-empty">
+							<p>{ __( 'No custom tables yet. Create one to store high-volume records like leads, bookings, or orders in their own database table.', 'alkamy-custom-types' ) }</p>
+							<Button variant="secondary" size="compact" href={ boot.urls.tableEditor }>
+								{ __( 'New Custom Table', 'alkamy-custom-types' ) }
+							</Button>
+						</div>
+					}
 				/>
 			</Page>
 			<PluginFooter version={ boot.version } />
+			{ pendingDelete && (
+				<ConfirmDeleteModal
+					title={ __( 'Delete Custom Table', 'alkamy-custom-types' ) }
+					message={
+						pendingDelete.length === 1
+							? `${ __( 'Delete', 'alkamy-custom-types' ) } “${ pendingDelete[ 0 ].plural_label }”? ${ __( 'This removes the table configuration from Custom Types. Existing database rows are not deleted.', 'alkamy-custom-types' ) }`
+							: `${ __( 'Delete', 'alkamy-custom-types' ) } ${ pendingDelete.length } ${ __( 'custom tables? Existing database rows are not deleted.', 'alkamy-custom-types' ) }`
+					}
+					busy={ deleting }
+					onConfirm={ confirmDelete }
+					onCancel={ () => setPendingDelete( null ) }
+				/>
+			) }
 		</div>
 	);
 }

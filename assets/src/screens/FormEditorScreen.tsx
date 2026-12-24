@@ -13,7 +13,7 @@ import {
 	TextareaControl,
 	ToggleControl,
 } from '@wordpress/components';
-import { arrowDown, arrowUp, moreVertical, trash } from '@wordpress/icons';
+import { arrowDown, arrowUp, chevronDown, chevronRight, Icon, moreVertical, plus, trash } from '@wordpress/icons';
 import { apiDelete, apiGet, apiPost, apiPut } from '../api';
 import type {
 	BootConfig,
@@ -25,7 +25,7 @@ import type {
 	PostTypeItem,
 } from '../types';
 import { PluginFooter } from '../components/PluginFooter';
-import { SelectField, StatusBadge, type SelectOption } from '../components/SelectField';
+import { ConfirmDeleteModal, SelectField, StatusBadge, type SelectOption } from '../components/SelectField';
 
 interface EditorContextPayload {
 	field_groups: FieldGroupItem[];
@@ -49,24 +49,24 @@ export interface ComposedField {
 }
 
 const INLINE_FIELD_TYPES: SelectOption[] = [
-	{ key: 'text', name: 'Text' },
-	{ key: 'email', name: 'Email' },
-	{ key: 'textarea', name: 'Textarea' },
-	{ key: 'select', name: 'Select' },
-	{ key: 'number', name: 'Number' },
-	{ key: 'url', name: 'URL' },
-	{ key: 'date', name: 'Date' },
-	{ key: 'toggle', name: 'Checkbox / Toggle' },
+	{ key: 'text', name: __( 'Text', 'alkamy-custom-types' ) },
+	{ key: 'email', name: __( 'Email', 'alkamy-custom-types' ) },
+	{ key: 'textarea', name: __( 'Textarea', 'alkamy-custom-types' ) },
+	{ key: 'select', name: __( 'Select', 'alkamy-custom-types' ) },
+	{ key: 'number', name: __( 'Number', 'alkamy-custom-types' ) },
+	{ key: 'url', name: __( 'URL', 'alkamy-custom-types' ) },
+	{ key: 'date', name: __( 'Date', 'alkamy-custom-types' ) },
+	{ key: 'toggle', name: __( 'Toggle', 'alkamy-custom-types' ) },
 ];
 
 const QUICK_ADD_TYPES: Array<{ type: string; label: string }> = [
-	{ type: 'text', label: 'Text' },
-	{ type: 'email', label: 'Email' },
-	{ type: 'textarea', label: 'Textarea' },
-	{ type: 'select', label: 'Select' },
-	{ type: 'number', label: 'Number' },
-	{ type: 'date', label: 'Date' },
-	{ type: 'toggle', label: 'Toggle' },
+	{ type: 'text', label: __( 'Text', 'alkamy-custom-types' ) },
+	{ type: 'email', label: __( 'Email', 'alkamy-custom-types' ) },
+	{ type: 'textarea', label: __( 'Textarea', 'alkamy-custom-types' ) },
+	{ type: 'select', label: __( 'Select', 'alkamy-custom-types' ) },
+	{ type: 'number', label: __( 'Number', 'alkamy-custom-types' ) },
+	{ type: 'date', label: __( 'Date', 'alkamy-custom-types' ) },
+	{ type: 'toggle', label: __( 'Toggle', 'alkamy-custom-types' ) },
 ];
 
 const EMPTY_FORM: Omit<FormItem, 'id' | 'submission_count' | 'updated_gmt'> = {
@@ -107,11 +107,11 @@ export function LiveFormPreview( {
 	return (
 		<div className="alkamy-ct-preview-card">
 			<div className="alkamy-ct-preview-card__header">
-				<span className="alkamy-ct-preview-card__eyebrow">
-					{ __( 'Live Frontend Preview', 'alkamy-custom-types' ) }
-				</span>
+				<h2 className="alkamy-ct-preview-card__eyebrow">
+					{ __( 'Live Preview', 'alkamy-custom-types' ) }
+				</h2>
 				<span className="alkamy-ct-pill">
-					{ `${ visibleFields.length } ${ __( 'visible field(s)', 'alkamy-custom-types' ) }` }
+					{ `${ visibleFields.length } ${ visibleFields.length === 1 ? __( 'field', 'alkamy-custom-types' ) : __( 'fields', 'alkamy-custom-types' ) }` }
 				</span>
 			</div>
 
@@ -127,58 +127,62 @@ export function LiveFormPreview( {
 
 				{ visibleFields.length === 0 && form.action_type !== 'create_post' ? (
 					<div className="alkamy-ct-preview-empty">
-						{ __( 'Add fields on the left or link a Field Group / Custom Table to preview your form.', 'alkamy-custom-types' ) }
+						{ __( 'Add fields on the left or link a field group or custom table to preview your form.', 'alkamy-custom-types' ) }
 					</div>
 				) : (
 					<div className="alkamy-ct-preview-grid">
 						{ form.action_type === 'create_post' && (
 							<div className="alkamy-ct-preview-field alkamy-ct-preview-field--full">
-								<label>{ __( 'Title', 'alkamy-custom-types' ) } <span>*</span></label>
-								<input type="text" placeholder={ __( 'Post title…', 'alkamy-custom-types' ) } />
+								<label htmlFor="alkamy-ct-preview-post-title">{ __( 'Title', 'alkamy-custom-types' ) } <span aria-hidden="true">*</span></label>
+								<input id="alkamy-ct-preview-post-title" type="text" placeholder={ __( 'Post title…', 'alkamy-custom-types' ) } />
 							</div>
 						) }
-						{ visibleFields.map( ( f ) => (
-							<div
-								key={ f.name }
-								className={ `alkamy-ct-preview-field alkamy-ct-preview-field--${ f.width }` }
-							>
-								<label>
-									{ f.label }
-									{ f.required && <span aria-hidden="true"> *</span> }
-								</label>
-								{ f.type === 'textarea' || f.type === 'wysiwyg' || f.type === 'code' ? (
-									<textarea rows={ 3 } placeholder={ f.placeholder } />
-								) : f.type === 'select' || f.type === 'radio' ? (
-									<select defaultValue="">
-										<option value="">{ f.placeholder || __( 'Select an option…', 'alkamy-custom-types' ) }</option>
-										{ Object.entries( f.choices ?? {} ).map( ( [ k, v ] ) => (
-											<option key={ k } value={ k }>{ v }</option>
-										) ) }
-									</select>
-								) : f.type === 'toggle' ? (
-									<label className="alkamy-ct-preview-checkbox">
-										<input type="checkbox" />
-										<span>{ f.placeholder || __( 'Yes', 'alkamy-custom-types' ) }</span>
+						{ visibleFields.map( ( f ) => {
+							const inputId = `alkamy-ct-preview-field-${ f.name }`;
+							return (
+								<div
+									key={ f.name }
+									className={ `alkamy-ct-preview-field alkamy-ct-preview-field--${ f.width }` }
+								>
+									<label htmlFor={ inputId }>
+										{ f.label }
+										{ f.required && <span aria-hidden="true"> *</span> }
 									</label>
-								) : (
-									<input
-										type={
-											f.type === 'email'
-												? 'email'
-												: f.type === 'url'
-												? 'url'
-												: f.type === 'number'
-												? 'number'
-												: f.type === 'date'
-												? 'date'
-												: 'text'
-										}
-										placeholder={ f.placeholder }
-									/>
-								) }
-								{ f.instructions && <small>{ f.instructions }</small> }
-							</div>
-						) ) }
+									{ f.type === 'textarea' || f.type === 'wysiwyg' || f.type === 'code' ? (
+										<textarea id={ inputId } rows={ 3 } placeholder={ f.placeholder } />
+									) : f.type === 'select' || f.type === 'radio' ? (
+										<select id={ inputId } defaultValue="">
+											<option value="">{ f.placeholder || __( 'Select an option…', 'alkamy-custom-types' ) }</option>
+											{ Object.entries( f.choices ?? {} ).map( ( [ k, v ] ) => (
+												<option key={ k } value={ k }>{ v }</option>
+											) ) }
+										</select>
+									) : f.type === 'toggle' ? (
+										<label className="alkamy-ct-preview-checkbox" htmlFor={ inputId }>
+											<input id={ inputId } type="checkbox" />
+											<span>{ f.placeholder || __( 'Yes', 'alkamy-custom-types' ) }</span>
+										</label>
+									) : (
+										<input
+											id={ inputId }
+											type={
+												f.type === 'email'
+													? 'email'
+													: f.type === 'url'
+													? 'url'
+													: f.type === 'number'
+													? 'number'
+													: f.type === 'date'
+													? 'date'
+													: 'text'
+											}
+											placeholder={ f.placeholder }
+										/>
+									) }
+									{ f.instructions && <small>{ f.instructions }</small> }
+								</div>
+							);
+						} ) }
 					</div>
 				) }
 
@@ -211,6 +215,8 @@ export function FormEditorScreen( { boot }: { boot: BootConfig } ) {
 	const [ expandedField, setExpandedField ] = useState<string | null>( null );
 	const [ loading, setLoading ] = useState( true );
 	const [ saving, setSaving ] = useState( false );
+	const [ deleting, setDeleting ] = useState( false );
+	const [ confirmOpen, setConfirmOpen ] = useState( false );
 	const [ notice, setNotice ] = useState<{ status: 'success' | 'error'; message: string } | null>( null );
 
 	useEffect( () => {
@@ -245,7 +251,7 @@ export function FormEditorScreen( { boot }: { boot: BootConfig } ) {
 				if ( ! cancelled ) {
 					setNotice( {
 						status: 'error',
-						message: err instanceof Error ? err.message : __( 'Failed to load form editor.', 'alkamy-custom-types' ),
+						message: err instanceof Error ? err.message : __( 'Could not load form editor.', 'alkamy-custom-types' ),
 					} );
 				}
 			} finally {
@@ -458,7 +464,7 @@ export function FormEditorScreen( { boot }: { boot: BootConfig } ) {
 			if ( formId > 0 ) {
 				const updated = await apiPut<FormItem>( `/forms/${ formId }`, payload as Record<string, unknown> );
 				setForm( updated );
-				setNotice( { status: 'success', message: __( 'Form updated.', 'alkamy-custom-types' ) } );
+				setNotice( { status: 'success', message: __( 'Form saved.', 'alkamy-custom-types' ) } );
 			} else {
 				const created = await apiPost<FormItem>( '/forms', payload as Record<string, unknown> );
 				setFormId( created.id );
@@ -480,8 +486,18 @@ export function FormEditorScreen( { boot }: { boot: BootConfig } ) {
 		if ( formId <= 0 ) {
 			return;
 		}
-		await apiDelete( `/forms/${ formId }` );
-		window.location.href = boot.urls.forms;
+		setDeleting( true );
+		try {
+			await apiDelete( `/forms/${ formId }` );
+			window.location.href = boot.urls.forms;
+		} catch ( err: unknown ) {
+			setNotice( {
+				status: 'error',
+				message: err instanceof Error ? err.message : __( 'Could not delete form.', 'alkamy-custom-types' ),
+			} );
+			setDeleting( false );
+			setConfirmOpen( false );
+		}
 	};
 
 	const targetOptions = useMemo<SelectOption[]>( () => {
@@ -506,24 +522,26 @@ export function FormEditorScreen( { boot }: { boot: BootConfig } ) {
 		return [];
 	}, [ context, form.action_type ] );
 
-	const shortcode = form.slug ? `[alkamy_form slug="${ form.slug }"]` : '[alkamy_form slug="your-form-slug"]';
+	const shortcode = form.slug ? `[alkamy_form slug="${ form.slug }"]` : '[alkamy_form slug="your-form-key"]';
+	const heading = form.title || ( formId > 0 ? __( 'Edit Form', 'alkamy-custom-types' ) : __( 'New Form', 'alkamy-custom-types' ) );
 
 	return (
 		<div className="alkamy-ct-shell alkamy-ct-shell--two-col">
 			<Page
+				ariaLabel={ heading }
 				breadcrumbs={
 					<nav className="alkamy-ct-breadcrumbs" aria-label={ __( 'Breadcrumb', 'alkamy-custom-types' ) }>
-						<a href={ boot.urls.forms }>{ __( 'Frontend Forms', 'alkamy-custom-types' ) }</a>
+						<a href={ boot.urls.forms }>{ __( 'Forms', 'alkamy-custom-types' ) }</a>
 						<span aria-hidden="true">/</span>
-						<h1>{ form.title || ( formId > 0 ? __( 'Edit Form', 'alkamy-custom-types' ) : __( 'New Form', 'alkamy-custom-types' ) ) }</h1>
+						<h1>{ heading }</h1>
 					</nav>
 				}
 				badges={ <StatusBadge status={ form.status ?? 'active' } /> }
-				subTitle={ __( 'Compose fields, map to a CPT or HPOS Custom Table, and preview the live frontend layout side-by-side.', 'alkamy-custom-types' ) }
+				subTitle={ __( 'Arrange form fields, choose where submissions go, and preview your form live.', 'alkamy-custom-types' ) }
 				actions={
 					<div className="alkamy-ct-header-actions">
 						<Button variant="primary" size="compact" isBusy={ saving } onClick={ handleSave }>
-							{ __( 'Save Form', 'alkamy-custom-types' ) }
+							{ __( 'Save Changes', 'alkamy-custom-types' ) }
 						</Button>
 						<DropdownMenu
 							icon={ moreVertical }
@@ -532,7 +550,7 @@ export function FormEditorScreen( { boot }: { boot: BootConfig } ) {
 						>
 							{ ( { onClose } ) => (
 								<>
-									<MenuGroup label={ __( 'Embed & Data', 'alkamy-custom-types' ) }>
+									<MenuGroup label={ __( 'Actions', 'alkamy-custom-types' ) }>
 										<MenuItem
 											onClick={ () => {
 												onClose();
@@ -542,10 +560,10 @@ export function FormEditorScreen( { boot }: { boot: BootConfig } ) {
 												}
 											} }
 										>
-											{ __( 'Copy Shortcode', 'alkamy-custom-types' ) }
+											{ __( 'Copy shortcode', 'alkamy-custom-types' ) }
 										</MenuItem>
 										<MenuItem href={ boot.urls.forms }>
-											{ __( 'Back to All Forms', 'alkamy-custom-types' ) }
+											{ __( 'Back to Forms', 'alkamy-custom-types' ) }
 										</MenuItem>
 									</MenuGroup>
 									{ formId > 0 && (
@@ -554,7 +572,7 @@ export function FormEditorScreen( { boot }: { boot: BootConfig } ) {
 												isDestructive
 												onClick={ () => {
 													onClose();
-													handleDelete();
+													setConfirmOpen( true );
 												} }
 											>
 												{ __( 'Delete Form', 'alkamy-custom-types' ) }
@@ -576,16 +594,19 @@ export function FormEditorScreen( { boot }: { boot: BootConfig } ) {
 				) }
 
 				{ loading ? (
-					<div className="alkamy-ct-content">
+					<div className="alkamy-ct-spinner-wrap" role="status">
 						<Spinner />
+						<span>{ __( 'Loading form…', 'alkamy-custom-types' ) }</span>
 					</div>
 				) : (
-					<div className="alkamy-ct-workspace">
+					<div className="alkamy-ct-workspace alkamy-ct-workspace--preview">
 						<div className="alkamy-ct-workspace__main">
 							<section className="alkamy-ct-editor-section">
-								<h2 className="alkamy-ct-section-title">{ __( 'Form Identity & Destination', 'alkamy-custom-types' ) }</h2>
+								<h2 className="alkamy-ct-section-title">{ __( 'Form Settings', 'alkamy-custom-types' ) }</h2>
 								<div className="alkamy-ct-form-grid">
 									<TextControl
+										__next40pxDefaultSize
+										__nextHasNoMarginBottom
 										label={ __( 'Form Title', 'alkamy-custom-types' ) }
 										value={ form.title ?? '' }
 										onChange={ ( val ) => {
@@ -597,17 +618,19 @@ export function FormEditorScreen( { boot }: { boot: BootConfig } ) {
 										} }
 									/>
 									<TextControl
-										label={ __( 'Slug', 'alkamy-custom-types' ) }
+										__next40pxDefaultSize
+										__nextHasNoMarginBottom
+										label={ __( 'Form Key', 'alkamy-custom-types' ) }
 										value={ form.slug ?? '' }
 										onChange={ ( val ) => setForm( { ...form, slug: val.toLowerCase().replace( /[^a-z0-9_-]/g, '' ) } ) }
 									/>
 									<SelectField
-										label={ __( 'Submission Action', 'alkamy-custom-types' ) }
+										label={ __( 'On Submit', 'alkamy-custom-types' ) }
 										value={ form.action_type ?? 'entry' }
 										options={ [
-											{ key: 'entry', name: __( 'Store Entry Only', 'alkamy-custom-types' ) },
-											{ key: 'create_post', name: __( 'Create CPT Post + Entry', 'alkamy-custom-types' ) },
-											{ key: 'custom_table', name: __( 'Insert HPOS Custom Table Row + Entry', 'alkamy-custom-types' ) },
+											{ key: 'entry', name: __( 'Save submission only', 'alkamy-custom-types' ) },
+											{ key: 'create_post', name: __( 'Create a post and save submission', 'alkamy-custom-types' ) },
+											{ key: 'custom_table', name: __( 'Add a custom table record and save submission', 'alkamy-custom-types' ) },
 										] }
 										onChange={ ( val ) =>
 											setForm( {
@@ -621,8 +644,8 @@ export function FormEditorScreen( { boot }: { boot: BootConfig } ) {
 										label={ __( 'Status', 'alkamy-custom-types' ) }
 										value={ form.status ?? 'active' }
 										options={ [
-											{ key: 'active', name: __( 'Active (Accepting Submissions)', 'alkamy-custom-types' ) },
-											{ key: 'paused', name: __( 'Paused (Closed)', 'alkamy-custom-types' ) },
+											{ key: 'active', name: __( 'Active', 'alkamy-custom-types' ) },
+											{ key: 'paused', name: __( 'Paused', 'alkamy-custom-types' ) },
 										] }
 										onChange={ ( val ) => setForm( { ...form, status: val as 'active' | 'paused' } ) }
 									/>
@@ -631,7 +654,7 @@ export function FormEditorScreen( { boot }: { boot: BootConfig } ) {
 											<SelectField
 												label={
 													form.action_type === 'custom_table'
-														? __( 'Target HPOS Custom Table', 'alkamy-custom-types' )
+														? __( 'Target Custom Table', 'alkamy-custom-types' )
 														: __( 'Target Post Type', 'alkamy-custom-types' )
 												}
 												value={ form.target_slug ?? '' }
@@ -642,7 +665,9 @@ export function FormEditorScreen( { boot }: { boot: BootConfig } ) {
 									) }
 									<div className="alkamy-ct-form-grid--full">
 										<TextareaControl
-											label={ __( 'Intro Description (shown above fields)', 'alkamy-custom-types' ) }
+											__nextHasNoMarginBottom
+											label={ __( 'Form Description', 'alkamy-custom-types' ) }
+											help={ __( 'Optional intro text shown above the form fields.', 'alkamy-custom-types' ) }
 											rows={ 2 }
 											value={ form.description ?? '' }
 											onChange={ ( val ) => setForm( { ...form, description: val } ) }
@@ -654,57 +679,75 @@ export function FormEditorScreen( { boot }: { boot: BootConfig } ) {
 							<hr className="alkamy-ct-section-divider" />
 
 							<section className="alkamy-ct-editor-section">
-								<h2 className="alkamy-ct-section-title">{ __( 'Linked Field Groups (Optional)', 'alkamy-custom-types' ) }</h2>
-								{ ( context?.field_groups?.length ?? 0 ) === 0 ? (
-									<p className="alkamy-ct-muted">{ __( 'No Field Groups yet — add inline fields directly below or create reusable Field Groups.', 'alkamy-custom-types' ) }</p>
-								) : (
-									<div className="alkamy-ct-checkbox-grid">
-										{ ( context?.field_groups ?? [] ).map( ( fg ) => {
-											const list = ( form.field_group_ids ?? [] ).map( String );
-											const checked = list.includes( fg.slug ) || list.includes( String( fg.id ) );
-											return (
-												<CheckboxControl
-													key={ fg.slug }
-													label={ `${ fg.title } (${ fg.fields?.length ?? 0 } fields)` }
-													checked={ checked }
-													onChange={ ( next ) => {
-														const cleaned = list.filter( ( x ) => x !== fg.slug && x !== String( fg.id ) );
-														setForm( {
-															...form,
-															field_group_ids: next ? [ ...cleaned, fg.slug ] : cleaned,
-														} );
-													} }
-												/>
-											);
-										} ) }
-									</div>
-								) }
+								<fieldset className="alkamy-ct-fieldset">
+									<legend>{ __( 'Field Groups', 'alkamy-custom-types' ) }</legend>
+									{ ( context?.field_groups?.length ?? 0 ) === 0 ? (
+										<p className="alkamy-ct-muted" style={ { margin: 0 } }>
+											{ __( 'No field groups yet. Add fields directly below or create reusable field groups.', 'alkamy-custom-types' ) }
+										</p>
+									) : (
+										<div className="alkamy-ct-checkbox-grid">
+											{ ( context?.field_groups ?? [] ).map( ( fg ) => {
+												const list = ( form.field_group_ids ?? [] ).map( String );
+												const checked = list.includes( fg.slug ) || list.includes( String( fg.id ) );
+												const count = fg.fields?.length ?? 0;
+												return (
+													<CheckboxControl
+														key={ fg.slug }
+														__nextHasNoMarginBottom
+														label={ `${ fg.title } (${ count } ${ count === 1 ? __( 'field', 'alkamy-custom-types' ) : __( 'fields', 'alkamy-custom-types' ) })` }
+														checked={ checked }
+														onChange={ ( next ) => {
+															const cleaned = list.filter( ( x ) => x !== fg.slug && x !== String( fg.id ) );
+															setForm( {
+																...form,
+																field_group_ids: next ? [ ...cleaned, fg.slug ] : cleaned,
+															} );
+														} }
+													/>
+												);
+											} ) }
+										</div>
+									) }
+								</fieldset>
 							</section>
 
 							<hr className="alkamy-ct-section-divider" />
 
 							<section className="alkamy-ct-editor-section">
 								<div className="alkamy-ct-section-head">
-									<h2 className="alkamy-ct-section-title" style={ { marginBottom: 0 } }>
-										{ __( 'Visual Field Composer', 'alkamy-custom-types' ) }
+									<h2 className="alkamy-ct-section-title">
+										{ __( 'Form Fields', 'alkamy-custom-types' ) }
 									</h2>
-									<div className="alkamy-ct-quick-add">
-										{ QUICK_ADD_TYPES.map( ( qt ) => (
-											<Button
-												key={ qt.type }
-												variant="secondary"
-												size="small"
-												onClick={ () => addInlineField( qt.type ) }
-											>
-												{ `+ ${ qt.label }` }
-											</Button>
-										) ) }
-									</div>
+									<DropdownMenu
+										icon={ plus }
+										text={ __( 'Add field', 'alkamy-custom-types' ) }
+										label={ __( 'Add field', 'alkamy-custom-types' ) }
+										toggleProps={ { variant: 'secondary', size: 'compact' } }
+									>
+										{ ( { onClose } ) => (
+											<MenuGroup label={ __( 'Field type', 'alkamy-custom-types' ) }>
+												{ QUICK_ADD_TYPES.map( ( qt ) => (
+													<MenuItem
+														key={ qt.type }
+														onClick={ () => {
+															addInlineField( qt.type );
+															onClose();
+														} }
+													>
+														{ qt.label }
+													</MenuItem>
+												) ) }
+											</MenuGroup>
+										) }
+									</DropdownMenu>
 								</div>
 
 								{ composedFields.length === 0 ? (
 									<div className="alkamy-ct-empty-box">
-										{ __( 'No fields in this form yet. Click a field type above to add one, or link a Field Group / Custom Table.', 'alkamy-custom-types' ) }
+										<p style={ { margin: 0 } }>
+											{ __( 'No fields in this form yet. Select Add field above, or link a field group or custom table.', 'alkamy-custom-types' ) }
+										</p>
 									</div>
 								) : (
 									<div className="alkamy-ct-field-stack">
@@ -718,35 +761,39 @@ export function FormEditorScreen( { boot }: { boot: BootConfig } ) {
 													<div className="alkamy-ct-field-item__bar">
 														<button
 															type="button"
+															aria-expanded={ isExpanded }
 															className="alkamy-ct-field-item__summary"
 															onClick={ () => setExpandedField( isExpanded ? null : field.name ) }
 														>
-															<strong>{ field.label }</strong>
+															<span className="alkamy-ct-field-item__chevron" aria-hidden="true">
+																<Icon icon={ isExpanded ? chevronDown : chevronRight } size={ 16 } />
+															</span>
+															<strong className="alkamy-ct-field-item__label">{ field.label }</strong>
 															<code className="alkamy-ct-code">{ field.name }</code>
 															<span className="alkamy-ct-pill">{ field.type }</span>
-															<span className="alkamy-ct-pill">{ field.sourceLabel }</span>
-															{ field.width === 'half' && <span className="alkamy-ct-pill">1/2</span> }
-															{ field.required && <span className="alkamy-ct-pill">Required</span> }
-															{ field.hidden && <span className="alkamy-ct-pill">Hidden</span> }
+															{ field.width === 'half' && <span className="alkamy-ct-pill">50%</span> }
+															{ field.required && <span className="alkamy-ct-pill">{ __( 'Required', 'alkamy-custom-types' ) }</span> }
+															{ field.hidden && <span className="alkamy-ct-pill">{ __( 'Hidden', 'alkamy-custom-types' ) }</span> }
 														</button>
 														<div className="alkamy-ct-field-item__controls">
 															<Button
 																icon={ arrowUp }
 																size="small"
 																disabled={ idx === 0 }
-																label={ __( 'Move field up', 'alkamy-custom-types' ) }
+																label={ `${ __( 'Move up:', 'alkamy-custom-types' ) } ${ field.label }` }
 																onClick={ () => moveField( idx, -1 ) }
 															/>
 															<Button
 																icon={ arrowDown }
 																size="small"
 																disabled={ idx === composedFields.length - 1 }
-																label={ __( 'Move field down', 'alkamy-custom-types' ) }
+																label={ `${ __( 'Move down:', 'alkamy-custom-types' ) } ${ field.label }` }
 																onClick={ () => moveField( idx, 1 ) }
 															/>
 															<Button
 																variant="tertiary"
 																size="small"
+																aria-label={ `${ __( 'Toggle width for', 'alkamy-custom-types' ) } ${ field.label } (${ field.width === 'half' ? '50%' : '100%' })` }
 																onClick={ () =>
 																	updateOverride( field.name, {
 																		width: field.width === 'half' ? 'full' : 'half',
@@ -760,7 +807,7 @@ export function FormEditorScreen( { boot }: { boot: BootConfig } ) {
 																	icon={ trash }
 																	size="small"
 																	isDestructive
-																	label={ __( 'Delete custom field', 'alkamy-custom-types' ) }
+																	label={ `${ __( 'Delete:', 'alkamy-custom-types' ) } ${ field.label }` }
 																	onClick={ () => removeInlineField( field.name ) }
 																/>
 															) }
@@ -771,6 +818,8 @@ export function FormEditorScreen( { boot }: { boot: BootConfig } ) {
 														<div className="alkamy-ct-field-item__body">
 															<div className="alkamy-ct-form-grid">
 																<TextControl
+																	__next40pxDefaultSize
+																	__nextHasNoMarginBottom
 																	label={ __( 'Field Label', 'alkamy-custom-types' ) }
 																	value={ field.label }
 																	onChange={ ( val ) => {
@@ -781,6 +830,8 @@ export function FormEditorScreen( { boot }: { boot: BootConfig } ) {
 																	} }
 																/>
 																<TextControl
+																	__next40pxDefaultSize
+																	__nextHasNoMarginBottom
 																	label={ __( 'Placeholder', 'alkamy-custom-types' ) }
 																	value={ field.placeholder }
 																	onChange={ ( val ) => {
@@ -809,7 +860,10 @@ export function FormEditorScreen( { boot }: { boot: BootConfig } ) {
 																/>
 																<div className="alkamy-ct-form-grid--full">
 																	<TextControl
-																		label={ __( 'Help Text (shown below input)', 'alkamy-custom-types' ) }
+																		__next40pxDefaultSize
+																		__nextHasNoMarginBottom
+																		label={ __( 'Help Text', 'alkamy-custom-types' ) }
+																		help={ __( 'Shown directly below the input.', 'alkamy-custom-types' ) }
 																		value={ field.instructions }
 																		onChange={ ( val ) => {
 																			if ( field.source === 'inline' ) {
@@ -822,6 +876,8 @@ export function FormEditorScreen( { boot }: { boot: BootConfig } ) {
 																{ field.source === 'inline' && field.type === 'select' && (
 																	<div className="alkamy-ct-form-grid--full">
 																		<TextControl
+																			__next40pxDefaultSize
+																			__nextHasNoMarginBottom
 																			label={ __( 'Choices (comma-separated)', 'alkamy-custom-types' ) }
 																			value={ Object.values( field.choices ?? {} ).join( ', ' ) }
 																			onChange={ ( raw ) => {
@@ -839,12 +895,14 @@ export function FormEditorScreen( { boot }: { boot: BootConfig } ) {
 																	</div>
 																) }
 																<ToggleControl
+																	__nextHasNoMarginBottom
 																	label={ __( 'Required', 'alkamy-custom-types' ) }
 																	checked={ field.required }
 																	onChange={ ( v ) => updateOverride( field.name, { required: v } ) }
 																/>
 																<ToggleControl
-																	label={ __( 'Visible on Frontend Form', 'alkamy-custom-types' ) }
+																	__nextHasNoMarginBottom
+																	label={ __( 'Show on form', 'alkamy-custom-types' ) }
 																	checked={ ! field.hidden }
 																	onChange={ ( v ) => updateOverride( field.name, { hidden: ! v } ) }
 																/>
@@ -861,20 +919,26 @@ export function FormEditorScreen( { boot }: { boot: BootConfig } ) {
 							<hr className="alkamy-ct-section-divider" />
 
 							<section className="alkamy-ct-editor-section">
-								<h2 className="alkamy-ct-section-title">{ __( 'Submission, Access & Notifications', 'alkamy-custom-types' ) }</h2>
+								<h2 className="alkamy-ct-section-title">{ __( 'Confirmation, Access & Notifications', 'alkamy-custom-types' ) }</h2>
 								<div className="alkamy-ct-form-grid">
 									<TextControl
+										__next40pxDefaultSize
+										__nextHasNoMarginBottom
 										label={ __( 'Submit Button Label', 'alkamy-custom-types' ) }
 										value={ form.settings?.submit_label ?? 'Submit' }
 										onChange={ ( val ) => setForm( { ...form, settings: { ...( form.settings ?? {} ), submit_label: val } } ) }
 									/>
 									<TextControl
-										label={ __( 'Redirect URL (optional)', 'alkamy-custom-types' ) }
+										__next40pxDefaultSize
+										__nextHasNoMarginBottom
+										label={ __( 'Redirect URL', 'alkamy-custom-types' ) }
 										value={ form.settings?.redirect_url ?? '' }
 										onChange={ ( val ) => setForm( { ...form, settings: { ...( form.settings ?? {} ), redirect_url: val } } ) }
 									/>
 									<div className="alkamy-ct-form-grid--full">
 										<TextControl
+											__next40pxDefaultSize
+											__nextHasNoMarginBottom
 											label={ __( 'Success Message', 'alkamy-custom-types' ) }
 											value={ form.settings?.success_message ?? '' }
 											onChange={ ( val ) => setForm( { ...form, settings: { ...( form.settings ?? {} ), success_message: val } } ) }
@@ -896,7 +960,10 @@ export function FormEditorScreen( { boot }: { boot: BootConfig } ) {
 										}
 									/>
 									<TextControl
-										label={ __( 'Hourly Rate Limit (per IP)', 'alkamy-custom-types' ) }
+										__next40pxDefaultSize
+										__nextHasNoMarginBottom
+										label={ __( 'Submission Limit (per hour)', 'alkamy-custom-types' ) }
+										help={ __( 'Max submissions per visitor each hour. Set to 0 for no limit.', 'alkamy-custom-types' ) }
 										type="number"
 										value={ String( form.restrictions?.rate_limit_per_hour ?? 30 ) }
 										onChange={ ( val ) =>
@@ -907,7 +974,9 @@ export function FormEditorScreen( { boot }: { boot: BootConfig } ) {
 										}
 									/>
 									<ToggleControl
-										label={ __( 'Send Email Notification on Submission', 'alkamy-custom-types' ) }
+										__nextHasNoMarginBottom
+										label={ __( 'Email notifications', 'alkamy-custom-types' ) }
+										help={ __( 'Send an email whenever someone submits this form.', 'alkamy-custom-types' ) }
 										checked={ Boolean( form.notifications?.enabled ) }
 										onChange={ ( v ) =>
 											setForm( {
@@ -917,6 +986,8 @@ export function FormEditorScreen( { boot }: { boot: BootConfig } ) {
 										}
 									/>
 									<TextControl
+										__next40pxDefaultSize
+										__nextHasNoMarginBottom
 										label={ __( 'Recipient Email', 'alkamy-custom-types' ) }
 										type="email"
 										value={ form.notifications?.to ?? '' }
@@ -937,23 +1008,23 @@ export function FormEditorScreen( { boot }: { boot: BootConfig } ) {
 
 								<div className="alkamy-ct-embed-card">
 									<div className="alkamy-ct-embed-card__row">
-										<strong>{ __( 'Shortcode', 'alkamy-custom-types' ) }</strong>
+										<h2 className="alkamy-ct-preview-card__eyebrow">{ __( 'Embed Form', 'alkamy-custom-types' ) }</h2>
 										<Button
 											variant="secondary"
-											size="small"
+											size="compact"
 											onClick={ () => {
 												if ( navigator.clipboard ) {
 													navigator.clipboard.writeText( shortcode );
-													setNotice( { status: 'success', message: __( 'Shortcode copied.', 'alkamy-custom-types' ) } );
+													setNotice( { status: 'success', message: __( 'Shortcode copied to clipboard.', 'alkamy-custom-types' ) } );
 												}
 											} }
 										>
-											{ __( 'Copy', 'alkamy-custom-types' ) }
+											{ __( 'Copy shortcode', 'alkamy-custom-types' ) }
 										</Button>
 									</div>
 									<code className="alkamy-ct-code alkamy-ct-code--block">{ shortcode }</code>
 									<p className="alkamy-ct-muted" style={ { margin: '8px 0 0' } }>
-										{ __( 'Or insert the "Alkamy Custom Form" Gutenberg block and set its slug.', 'alkamy-custom-types' ) }
+										{ __( 'Or insert the Alkamy Form block in the Block Editor and enter this form key.', 'alkamy-custom-types' ) }
 									</p>
 								</div>
 							</div>
@@ -962,6 +1033,15 @@ export function FormEditorScreen( { boot }: { boot: BootConfig } ) {
 				) }
 			</Page>
 			<PluginFooter version={ boot.version } />
+			{ confirmOpen && (
+				<ConfirmDeleteModal
+					title={ __( 'Delete Form', 'alkamy-custom-types' ) }
+					message={ `${ __( 'Delete', 'alkamy-custom-types' ) } “${ form.title || form.slug }”? ${ __( 'Existing submissions remain stored.', 'alkamy-custom-types' ) }` }
+					busy={ deleting }
+					onConfirm={ handleDelete }
+					onCancel={ () => setConfirmOpen( false ) }
+				/>
+			) }
 		</div>
 	);
 }

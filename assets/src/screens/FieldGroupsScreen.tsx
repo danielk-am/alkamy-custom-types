@@ -6,13 +6,28 @@ import { Button, Notice } from '@wordpress/components';
 import { apiDelete, apiGet, buildQuery, type ListResponse } from '../api';
 import type { BootConfig, FieldGroupItem } from '../types';
 import { PluginFooter } from '../components/PluginFooter';
-import { StatusBadge } from '../components/SelectField';
+import { ConfirmDeleteModal, StatusBadge } from '../components/SelectField';
+
+function formatLocationRule( rule: { param: string; operator: string; value: string } ): string {
+	const paramLabels: Record<string, string> = {
+		post_type: __( 'Post Type', 'alkamy-custom-types' ),
+		taxonomy: __( 'Taxonomy', 'alkamy-custom-types' ),
+		options_page: __( 'Options Page', 'alkamy-custom-types' ),
+		custom_table: __( 'Custom Table', 'alkamy-custom-types' ),
+		user_role: __( 'User Role', 'alkamy-custom-types' ),
+	};
+	const param = paramLabels[ rule.param ] ?? rule.param;
+	const op = rule.operator === '!=' ? __( 'is not', 'alkamy-custom-types' ) : __( 'is', 'alkamy-custom-types' );
+	return `${ param } ${ op } ${ rule.value }`;
+}
 
 export function FieldGroupsScreen( { boot }: { boot: BootConfig } ) {
 	const [ items, setItems ] = useState<FieldGroupItem[]>( [] );
 	const [ total, setTotal ] = useState( 0 );
 	const [ totalPages, setTotalPages ] = useState( 1 );
 	const [ loading, setLoading ] = useState( true );
+	const [ deleting, setDeleting ] = useState( false );
+	const [ pendingDelete, setPendingDelete ] = useState<FieldGroupItem[] | null>( null );
 	const [ notice, setNotice ] = useState<{ status: 'success' | 'error'; message: string } | null>( null );
 
 	const [ view, setView ] = useState<View>( {
@@ -33,7 +48,7 @@ export function FieldGroupsScreen( { boot }: { boot: BootConfig } ) {
 			setTotal( res.total );
 			setTotalPages( Math.max( 1, res.total_pages ) );
 		} catch ( err: unknown ) {
-			setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Failed to load field groups.', 'alkamy-custom-types' ) } );
+			setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Could not load field groups.', 'alkamy-custom-types' ) } );
 		} finally {
 			setLoading( false );
 		}
@@ -43,6 +58,31 @@ export function FieldGroupsScreen( { boot }: { boot: BootConfig } ) {
 		load();
 	}, [ load ] );
 
+	const confirmDelete = async () => {
+		if ( ! pendingDelete?.length ) {
+			return;
+		}
+		setDeleting( true );
+		try {
+			for ( const r of pendingDelete ) {
+				await apiDelete( `/field-groups/${ r.id }` );
+			}
+			setNotice( {
+				status: 'success',
+				message:
+					pendingDelete.length === 1
+						? __( 'Field group deleted.', 'alkamy-custom-types' )
+						: `${ pendingDelete.length } ${ __( 'field groups deleted.', 'alkamy-custom-types' ) }`,
+			} );
+			setPendingDelete( null );
+			await load();
+		} catch ( err: unknown ) {
+			setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Could not delete field group.', 'alkamy-custom-types' ) } );
+		} finally {
+			setDeleting( false );
+		}
+	};
+
 	const fields = useMemo<Field<FieldGroupItem>[]>(
 		() => [
 			{
@@ -50,7 +90,7 @@ export function FieldGroupsScreen( { boot }: { boot: BootConfig } ) {
 				label: __( 'Field Group', 'alkamy-custom-types' ),
 				enableHiding: false,
 				render: ( { item } ) => (
-					<a href={ `${ boot.urls.fieldGroupEditor }&id=${ item.id }` } style={ { fontWeight: 600, textDecoration: 'none' } }>
+					<a href={ `${ boot.urls.fieldGroupEditor }&id=${ item.id }` } className="alkamy-ct-row-title-link">
 						{ item.title }
 					</a>
 				),
@@ -70,7 +110,7 @@ export function FieldGroupsScreen( { boot }: { boot: BootConfig } ) {
 				label: __( 'Location Rules', 'alkamy-custom-types' ),
 				render: ( { item } ) =>
 					( item.location_rules ?? [] )
-						.map( ( r ) => `${ r.param } ${ r.operator } ${ r.value }` )
+						.map( formatLocationRule )
 						.join( ' · ' ) || '—',
 			},
 			{
@@ -86,7 +126,7 @@ export function FieldGroupsScreen( { boot }: { boot: BootConfig } ) {
 		() => [
 			{
 				id: 'edit',
-				label: __( 'Edit Fields', 'alkamy-custom-types' ),
+				label: __( 'Edit', 'alkamy-custom-types' ),
 				isPrimary: true,
 				callback: ( rows: FieldGroupItem[] ) => {
 					if ( rows[ 0 ] ) {
@@ -98,24 +138,21 @@ export function FieldGroupsScreen( { boot }: { boot: BootConfig } ) {
 				id: 'delete',
 				label: __( 'Delete', 'alkamy-custom-types' ),
 				isDestructive: true,
-				callback: async ( rows: FieldGroupItem[] ) => {
-					for ( const r of rows ) {
-						await apiDelete( `/field-groups/${ r.id }` );
+				callback: ( rows: FieldGroupItem[] ) => {
+					if ( rows.length ) {
+						setPendingDelete( rows );
 					}
-					setNotice( { status: 'success', message: __( 'Deleted field group.', 'alkamy-custom-types' ) } );
-					load();
 				},
 			},
 		],
-		[ boot.urls.fieldGroupEditor, load ]
+		[ boot.urls.fieldGroupEditor ]
 	);
 
 	return (
 		<div className="alkamy-ct-shell">
 			<Page
 				title={ __( 'Field Groups', 'alkamy-custom-types' ) }
-				subTitle={ __( 'Design structured custom fields with Block Bindings, DataViews visibility, repeaters, and bidirectional relationships.', 'alkamy-custom-types' ) }
-				badges={ <span className="alkamy-ct-badge alkamy-ct-badge--neutral">{ `${ total } ${ __( 'groups', 'alkamy-custom-types' ) }` }</span> }
+				subTitle={ __( 'Create reusable sets of custom fields and choose where they appear.', 'alkamy-custom-types' ) }
 				actions={
 					<Button variant="primary" size="compact" href={ boot.urls.fieldGroupEditor }>
 						{ __( 'New Field Group', 'alkamy-custom-types' ) }
@@ -137,9 +174,30 @@ export function FieldGroupsScreen( { boot }: { boot: BootConfig } ) {
 					defaultLayouts={ { table: {}, list: {} } }
 					isLoading={ loading }
 					getItemId={ ( item ) => String( item.id ) }
+					empty={
+						<div className="alkamy-ct-dataviews-empty">
+							<p>{ __( 'No field groups yet. Create one to add custom fields to post types, options pages, or forms.', 'alkamy-custom-types' ) }</p>
+							<Button variant="secondary" size="compact" href={ boot.urls.fieldGroupEditor }>
+								{ __( 'New Field Group', 'alkamy-custom-types' ) }
+							</Button>
+						</div>
+					}
 				/>
 			</Page>
 			<PluginFooter version={ boot.version } />
+			{ pendingDelete && (
+				<ConfirmDeleteModal
+					title={ __( 'Delete Field Group', 'alkamy-custom-types' ) }
+					message={
+						pendingDelete.length === 1
+							? `${ __( 'Delete', 'alkamy-custom-types' ) } “${ pendingDelete[ 0 ].title }”? ${ __( 'This removes the field group from Custom Types. Saved field values remain in the database.', 'alkamy-custom-types' ) }`
+							: `${ __( 'Delete', 'alkamy-custom-types' ) } ${ pendingDelete.length } ${ __( 'field groups? Saved field values remain in the database.', 'alkamy-custom-types' ) }`
+					}
+					busy={ deleting }
+					onConfirm={ confirmDelete }
+					onCancel={ () => setPendingDelete( null ) }
+				/>
+			) }
 		</div>
 	);
 }

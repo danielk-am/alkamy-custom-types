@@ -65,26 +65,26 @@ final class BlueprintService {
 			array(
 				'id'          => 'portfolio',
 				'title'       => __( 'Portfolio & Case Studies', 'alkamy-custom-types' ),
-				'description' => __( 'Project CPT, Industry taxonomy, Client/Budget/URL/Featured custom fields, and a Portfolio DataView.', 'alkamy-custom-types' ),
-				'includes'    => array( 'CPT: portfolio', 'Taxonomy: project_industry', 'Field Group: 6 fields', 'DataView preset' ),
+				'description' => __( 'Portfolio post type, Industry taxonomy, 6 project fields, and a ready-to-use Admin View.', 'alkamy-custom-types' ),
+				'includes'    => array( 'Post Type: Portfolio', 'Taxonomy: Industries', 'Field Group (6 fields)', 'Admin View' ),
 			),
 			array(
 				'id'          => 'team_directory',
 				'title'       => __( 'Team & Staff Directory', 'alkamy-custom-types' ),
-				'description' => __( 'Team Member CPT, Department taxonomy, Role/Email/LinkedIn/Bio fields with Block Bindings enabled.', 'alkamy-custom-types' ),
-				'includes'    => array( 'CPT: team_member', 'Taxonomy: department', 'Field Group: 5 fields', 'DataView preset' ),
+				'description' => __( 'Team Member post type, Department taxonomy, 5 staff profile fields, and a Team Directory Admin View.', 'alkamy-custom-types' ),
+				'includes'    => array( 'Post Type: Team Members', 'Taxonomy: Departments', 'Field Group (5 fields)', 'Admin View' ),
 			),
 			array(
 				'id'          => 'crm_leads_table',
-				'title'       => __( 'CRM Leads (HPOS Custom Table + Form)', 'alkamy-custom-types' ),
-				'description' => __( 'Indexed custom InnoDB table `alkamy_entity_leads`, saved DataView, and a public Lead Capture frontend form.', 'alkamy-custom-types' ),
-				'includes'    => array( 'Custom Table: leads', 'DataView preset', 'Frontend Form: lead-capture' ),
+				'title'       => __( 'CRM Leads & Capture Form', 'alkamy-custom-types' ),
+				'description' => __( 'A dedicated Leads custom table, a pipeline Admin View, and a public lead capture form.', 'alkamy-custom-types' ),
+				'includes'    => array( 'Custom Table: CRM Leads', 'Admin View', 'Form: Lead Capture' ),
 			),
 			array(
 				'id'          => 'site_brand_options',
 				'title'       => __( 'Site Brand & Contact Options Page', 'alkamy-custom-types' ),
-				'description' => __( 'Custom wp-admin Options Page with brand tagline, support email, phone, and social links bound via Block Bindings.', 'alkamy-custom-types' ),
-				'includes'    => array( 'Options Page: brand-settings', 'Field Group: 5 fields' ),
+				'description' => __( 'A Brand & Contact settings page with tagline, email, phone, office hours, and announcement fields.', 'alkamy-custom-types' ),
+				'includes'    => array( 'Options Page: Brand Settings', 'Field Group (5 fields)' ),
 			),
 		);
 	}
@@ -569,7 +569,7 @@ final class BlueprintService {
 							'slug'           => 'leads',
 							'singular_label' => 'Lead',
 							'plural_label'   => 'CRM Leads',
-							'description'    => 'High-speed HPOS custom table for inbound sales enquiries.',
+							'description'    => 'Custom table for inbound sales enquiries.',
 							'status'         => 'active',
 							'columns'        => array(
 								array(
@@ -635,7 +635,7 @@ final class BlueprintService {
 						array(
 							'slug'          => 'lead-capture',
 							'title'         => 'Lead Capture Form',
-							'description'   => 'Public enquiry form writing directly to the CRM Leads HPOS table.',
+							'description'   => 'Public enquiry form that saves directly to the CRM Leads table.',
 							'status'        => 'active',
 							'action_type'   => 'custom_table',
 							'target_slug'   => 'leads',
@@ -667,7 +667,7 @@ final class BlueprintService {
 							'capability'  => 'manage_options',
 							'status'      => 'active',
 							'values'      => array(
-								'brand_tagline' => 'Crafted with WordPress Design System.',
+								'brand_tagline' => 'Crafted with WordPress.',
 								'support_email' => 'hello@example.com',
 								'phone_number'  => '+65 6000 0000',
 								'office_hours'  => 'Mon–Fri, 9:00 AM – 6:00 PM SGT',

@@ -6,12 +6,32 @@ import { Button, Notice } from '@wordpress/components';
 import { apiDelete, apiGet, buildQuery, type ListResponse } from '../api';
 import type { BootConfig, SavedViewItem } from '../types';
 import { PluginFooter } from '../components/PluginFooter';
+import { ConfirmDeleteModal } from '../components/SelectField';
+
+function formatViewSource( kind: string, slug: string ): string {
+	const label =
+		kind === 'custom_table'
+			? __( 'Custom Table', 'alkamy-custom-types' )
+			: __( 'Post Type', 'alkamy-custom-types' );
+	return `${ label }: ${ slug }`;
+}
+
+function formatLayout( layout: string ): string {
+	const map: Record<string, string> = {
+		table: __( 'Table', 'alkamy-custom-types' ),
+		grid: __( 'Grid', 'alkamy-custom-types' ),
+		list: __( 'List', 'alkamy-custom-types' ),
+	};
+	return map[ layout ] ?? layout;
+}
 
 export function ViewsScreen( { boot }: { boot: BootConfig } ) {
 	const [ items, setItems ] = useState<SavedViewItem[]>( [] );
 	const [ total, setTotal ] = useState( 0 );
 	const [ totalPages, setTotalPages ] = useState( 1 );
 	const [ loading, setLoading ] = useState( true );
+	const [ deleting, setDeleting ] = useState( false );
+	const [ pendingDelete, setPendingDelete ] = useState<SavedViewItem[] | null>( null );
 	const [ notice, setNotice ] = useState<{ status: 'success' | 'error'; message: string } | null>( null );
 
 	const [ view, setView ] = useState<View>( {
@@ -32,7 +52,7 @@ export function ViewsScreen( { boot }: { boot: BootConfig } ) {
 			setTotal( res.total );
 			setTotalPages( Math.max( 1, res.total_pages ) );
 		} catch ( err: unknown ) {
-			setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Failed to load DataViews.', 'alkamy-custom-types' ) } );
+			setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Could not load admin views.', 'alkamy-custom-types' ) } );
 		} finally {
 			setLoading( false );
 		}
@@ -42,27 +62,52 @@ export function ViewsScreen( { boot }: { boot: BootConfig } ) {
 		load();
 	}, [ load ] );
 
+	const confirmDelete = async () => {
+		if ( ! pendingDelete?.length ) {
+			return;
+		}
+		setDeleting( true );
+		try {
+			for ( const r of pendingDelete ) {
+				await apiDelete( `/views/${ r.id }` );
+			}
+			setNotice( {
+				status: 'success',
+				message:
+					pendingDelete.length === 1
+						? __( 'Admin view deleted.', 'alkamy-custom-types' )
+						: `${ pendingDelete.length } ${ __( 'admin views deleted.', 'alkamy-custom-types' ) }`,
+			} );
+			setPendingDelete( null );
+			await load();
+		} catch ( err: unknown ) {
+			setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Could not delete admin view.', 'alkamy-custom-types' ) } );
+		} finally {
+			setDeleting( false );
+		}
+	};
+
 	const fields = useMemo<Field<SavedViewItem>[]>(
 		() => [
 			{
 				id: 'title',
-				label: __( 'DataView Preset', 'alkamy-custom-types' ),
+				label: __( 'Admin View', 'alkamy-custom-types' ),
 				enableHiding: false,
 				render: ( { item } ) => (
-					<a href={ `${ boot.urls.viewEditor }&id=${ item.id }` } style={ { fontWeight: 600, textDecoration: 'none' } }>
+					<a href={ `${ boot.urls.viewEditor }&id=${ item.id }` } className="alkamy-ct-row-title-link">
 						{ item.title }
 					</a>
 				),
 			},
 			{
 				id: 'target',
-				label: __( 'Target', 'alkamy-custom-types' ),
-				render: ( { item } ) => <code className="alkamy-ct-code">{ `${ item.target_kind }:${ item.target_slug }` }</code>,
+				label: __( 'Content Source', 'alkamy-custom-types' ),
+				render: ( { item } ) => formatViewSource( item.target_kind, item.target_slug ),
 			},
 			{
 				id: 'layout_type',
 				label: __( 'Layout', 'alkamy-custom-types' ),
-				render: ( { item } ) => item.layout_type,
+				render: ( { item } ) => formatLayout( item.layout_type ),
 			},
 			{
 				id: 'columns',
@@ -82,7 +127,7 @@ export function ViewsScreen( { boot }: { boot: BootConfig } ) {
 		() => [
 			{
 				id: 'open',
-				label: __( 'Launch DataView', 'alkamy-custom-types' ),
+				label: __( 'Open view', 'alkamy-custom-types' ),
 				isPrimary: true,
 				callback: ( rows: SavedViewItem[] ) => {
 					const r = rows[ 0 ];
@@ -93,7 +138,7 @@ export function ViewsScreen( { boot }: { boot: BootConfig } ) {
 			},
 			{
 				id: 'edit',
-				label: __( 'Edit Preset', 'alkamy-custom-types' ),
+				label: __( 'Edit', 'alkamy-custom-types' ),
 				callback: ( rows: SavedViewItem[] ) => {
 					if ( rows[ 0 ] ) {
 						window.location.href = `${ boot.urls.viewEditor }&id=${ rows[ 0 ].id }`;
@@ -104,27 +149,24 @@ export function ViewsScreen( { boot }: { boot: BootConfig } ) {
 				id: 'delete',
 				label: __( 'Delete', 'alkamy-custom-types' ),
 				isDestructive: true,
-				callback: async ( rows: SavedViewItem[] ) => {
-					for ( const r of rows ) {
-						await apiDelete( `/views/${ r.id }` );
+				callback: ( rows: SavedViewItem[] ) => {
+					if ( rows.length ) {
+						setPendingDelete( rows );
 					}
-					setNotice( { status: 'success', message: __( 'Deleted DataView preset.', 'alkamy-custom-types' ) } );
-					load();
 				},
 			},
 		],
-		[ boot.recordsUrl, boot.urls.viewEditor, load ]
+		[ boot.recordsUrl, boot.urls.viewEditor ]
 	);
 
 	return (
 		<div className="alkamy-ct-shell">
 			<Page
-				title={ __( 'DataViews', 'alkamy-custom-types' ) }
-				subTitle={ __( 'Create saved column presets, layouts, and filter configurations for any Post Type or HPOS Custom Table.', 'alkamy-custom-types' ) }
-				badges={ <span className="alkamy-ct-badge alkamy-ct-badge--neutral">{ `${ total } ${ __( 'presets', 'alkamy-custom-types' ) }` }</span> }
+				title={ __( 'Admin Views', 'alkamy-custom-types' ) }
+				subTitle={ __( 'Customize columns, layouts, and default views for your post types and custom tables.', 'alkamy-custom-types' ) }
 				actions={
 					<Button variant="primary" size="compact" href={ boot.urls.viewEditor }>
-						{ __( 'New DataView', 'alkamy-custom-types' ) }
+						{ __( 'New Admin View', 'alkamy-custom-types' ) }
 					</Button>
 				}
 			>
@@ -143,9 +185,30 @@ export function ViewsScreen( { boot }: { boot: BootConfig } ) {
 					defaultLayouts={ { table: {}, list: {} } }
 					isLoading={ loading }
 					getItemId={ ( item ) => String( item.id ) }
+					empty={
+						<div className="alkamy-ct-dataviews-empty">
+							<p>{ __( 'No admin views yet. Create one to choose which columns and layout appear when browsing records.', 'alkamy-custom-types' ) }</p>
+							<Button variant="secondary" size="compact" href={ boot.urls.viewEditor }>
+								{ __( 'New Admin View', 'alkamy-custom-types' ) }
+							</Button>
+						</div>
+					}
 				/>
 			</Page>
 			<PluginFooter version={ boot.version } />
+			{ pendingDelete && (
+				<ConfirmDeleteModal
+					title={ __( 'Delete Admin View', 'alkamy-custom-types' ) }
+					message={
+						pendingDelete.length === 1
+							? `${ __( 'Delete', 'alkamy-custom-types' ) } “${ pendingDelete[ 0 ].title }”? ${ __( 'This cannot be undone.', 'alkamy-custom-types' ) }`
+							: `${ __( 'Delete', 'alkamy-custom-types' ) } ${ pendingDelete.length } ${ __( 'admin views? This cannot be undone.', 'alkamy-custom-types' ) }`
+					}
+					busy={ deleting }
+					onConfirm={ confirmDelete }
+					onCancel={ () => setPendingDelete( null ) }
+				/>
+			) }
 		</div>
 	);
 }

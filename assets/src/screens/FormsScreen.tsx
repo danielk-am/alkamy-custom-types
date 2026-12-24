@@ -6,15 +6,57 @@ import { Button, Modal, Notice } from '@wordpress/components';
 import { apiDelete, apiGet, apiPut, buildQuery, type ListResponse } from '../api';
 import type { BootConfig, EntryItem, FormItem } from '../types';
 import { PluginFooter } from '../components/PluginFooter';
-import { StatusBadge } from '../components/SelectField';
+import { ConfirmDeleteModal, StatusBadge } from '../components/SelectField';
+
+function getInitialTab(): 'forms' | 'entries' {
+	if ( typeof window === 'undefined' ) {
+		return 'forms';
+	}
+	const params = new URLSearchParams( window.location.search );
+	const t = params.get( 'tab' );
+	return t === 'submissions' || t === 'entries' ? 'entries' : 'forms';
+}
+
+function formatFormAction( item: FormItem ): string {
+	if ( item.action_type === 'create_post' ) {
+		return item.target_slug
+			? `${ __( 'Create post', 'alkamy-custom-types' ) } (${ item.target_slug })`
+			: __( 'Create post', 'alkamy-custom-types' );
+	}
+	if ( item.action_type === 'custom_table' ) {
+		return item.target_slug
+			? `${ __( 'Add table record', 'alkamy-custom-types' ) } (${ item.target_slug })`
+			: __( 'Add table record', 'alkamy-custom-types' );
+	}
+	return __( 'Save submission', 'alkamy-custom-types' );
+}
+
+function formatCreatedRecord( item: EntryItem ): string {
+	if ( ! item.object_type || ! item.object_id ) {
+		return __( 'Submission only', 'alkamy-custom-types' );
+	}
+	if ( item.object_type === 'post' ) {
+		return `${ __( 'Post', 'alkamy-custom-types' ) } #${ item.object_id }`;
+	}
+	if ( item.object_type === 'custom_table' ) {
+		const target = typeof item.meta?.target_slug === 'string' && item.meta.target_slug ? ` (${ item.meta.target_slug })` : '';
+		return `${ __( 'Table record', 'alkamy-custom-types' ) } #${ item.object_id }${ target }`;
+	}
+	return `#${ item.object_id }`;
+}
 
 export function FormsScreen( { boot }: { boot: BootConfig } ) {
-	const [ tab, setTab ] = useState<'forms' | 'entries'>( 'forms' );
+	const [ tab, setTab ] = useState<'forms' | 'entries'>( getInitialTab );
 	const [ forms, setForms ] = useState<FormItem[]>( [] );
 	const [ formsTotal, setFormsTotal ] = useState( 0 );
+	const [ formsTotalPages, setFormsTotalPages ] = useState( 1 );
 	const [ entries, setEntries ] = useState<EntryItem[]>( [] );
 	const [ entriesTotal, setEntriesTotal ] = useState( 0 );
+	const [ entriesTotalPages, setEntriesTotalPages ] = useState( 1 );
 	const [ loading, setLoading ] = useState( true );
+	const [ deleting, setDeleting ] = useState( false );
+	const [ pendingDeleteForms, setPendingDeleteForms ] = useState<FormItem[] | null>( null );
+	const [ pendingDeleteEntries, setPendingDeleteEntries ] = useState<EntryItem[] | null>( null );
 	const [ notice, setNotice ] = useState<{ status: 'success' | 'error'; message: string } | null>( null );
 	const [ inspecting, setInspecting ] = useState<EntryItem | null>( null );
 
@@ -43,6 +85,9 @@ export function FormsScreen( { boot }: { boot: BootConfig } ) {
 			const res = await apiGet<ListResponse<FormItem>>( `/forms${ qs }` );
 			setForms( res.items );
 			setFormsTotal( res.total );
+			setFormsTotalPages( Math.max( 1, res.total_pages ) );
+		} catch ( err: unknown ) {
+			setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Could not load forms.', 'alkamy-custom-types' ) } );
 		} finally {
 			setLoading( false );
 		}
@@ -55,6 +100,9 @@ export function FormsScreen( { boot }: { boot: BootConfig } ) {
 			const res = await apiGet<ListResponse<EntryItem>>( `/entries${ qs }` );
 			setEntries( res.items );
 			setEntriesTotal( res.total );
+			setEntriesTotalPages( Math.max( 1, res.total_pages ) );
+		} catch ( err: unknown ) {
+			setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Could not load submissions.', 'alkamy-custom-types' ) } );
 		} finally {
 			setLoading( false );
 		}
@@ -68,6 +116,56 @@ export function FormsScreen( { boot }: { boot: BootConfig } ) {
 		}
 	}, [ tab, loadForms, loadEntries ] );
 
+	const confirmDeleteForms = async () => {
+		if ( ! pendingDeleteForms?.length ) {
+			return;
+		}
+		setDeleting( true );
+		try {
+			for ( const r of pendingDeleteForms ) {
+				await apiDelete( `/forms/${ r.id }` );
+			}
+			setNotice( {
+				status: 'success',
+				message:
+					pendingDeleteForms.length === 1
+						? __( 'Form deleted.', 'alkamy-custom-types' )
+						: `${ pendingDeleteForms.length } ${ __( 'forms deleted.', 'alkamy-custom-types' ) }`,
+			} );
+			setPendingDeleteForms( null );
+			await loadForms();
+		} catch ( err: unknown ) {
+			setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Could not delete form.', 'alkamy-custom-types' ) } );
+		} finally {
+			setDeleting( false );
+		}
+	};
+
+	const confirmDeleteEntries = async () => {
+		if ( ! pendingDeleteEntries?.length ) {
+			return;
+		}
+		setDeleting( true );
+		try {
+			for ( const r of pendingDeleteEntries ) {
+				await apiDelete( `/entries/${ r.id }` );
+			}
+			setNotice( {
+				status: 'success',
+				message:
+					pendingDeleteEntries.length === 1
+						? __( 'Submission deleted.', 'alkamy-custom-types' )
+						: `${ pendingDeleteEntries.length } ${ __( 'submissions deleted.', 'alkamy-custom-types' ) }`,
+			} );
+			setPendingDeleteEntries( null );
+			await loadEntries();
+		} catch ( err: unknown ) {
+			setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Could not delete submission.', 'alkamy-custom-types' ) } );
+		} finally {
+			setDeleting( false );
+		}
+	};
+
 	const formFields = useMemo<Field<FormItem>[]>(
 		() => [
 			{
@@ -75,7 +173,7 @@ export function FormsScreen( { boot }: { boot: BootConfig } ) {
 				label: __( 'Form', 'alkamy-custom-types' ),
 				enableHiding: false,
 				render: ( { item } ) => (
-					<a href={ `${ boot.urls.formEditor }&id=${ item.id }` } style={ { fontWeight: 600, textDecoration: 'none' } }>
+					<a href={ `${ boot.urls.formEditor }&id=${ item.id }` } className="alkamy-ct-row-title-link">
 						{ item.title }
 					</a>
 				),
@@ -87,12 +185,12 @@ export function FormsScreen( { boot }: { boot: BootConfig } ) {
 			},
 			{
 				id: 'action_type',
-				label: __( 'Action', 'alkamy-custom-types' ),
-				render: ( { item } ) => ( item.target_slug ? `${ item.action_type } -> ${ item.target_slug }` : item.action_type ),
+				label: __( 'On Submit', 'alkamy-custom-types' ),
+				render: ( { item } ) => formatFormAction( item ),
 			},
 			{
 				id: 'submission_count',
-				label: __( 'Entries', 'alkamy-custom-types' ),
+				label: __( 'Submissions', 'alkamy-custom-types' ),
 				render: ( { item } ) => `${ item.submission_count }`,
 			},
 			{
@@ -106,16 +204,13 @@ export function FormsScreen( { boot }: { boot: BootConfig } ) {
 
 	const entryFields = useMemo<Field<EntryItem>[]>(
 		() => [
-			{ id: 'id', label: __( 'Entry', 'alkamy-custom-types' ), enableHiding: false, render: ( { item } ) => `#${ item.id }` },
+			{ id: 'id', label: __( 'Submission', 'alkamy-custom-types' ), enableHiding: false, render: ( { item } ) => `#${ item.id }` },
 			{ id: 'form_slug', label: __( 'Form', 'alkamy-custom-types' ), render: ( { item } ) => <code className="alkamy-ct-code">{ item.form_slug }</code> },
 			{ id: 'status', label: __( 'Status', 'alkamy-custom-types' ), render: ( { item } ) => <StatusBadge status={ item.status } /> },
 			{
 				id: 'object_ref',
-				label: __( 'Created Object', 'alkamy-custom-types' ),
-				render: ( { item } ) => {
-					const target = typeof item.meta?.target_slug === 'string' && item.meta.target_slug ? `:${ item.meta.target_slug }` : '';
-					return item.object_type ? `${ item.object_type }${ target } #${ item.object_id }` : 'Entry only';
-				},
+				label: __( 'Saved To', 'alkamy-custom-types' ),
+				render: ( { item } ) => formatCreatedRecord( item ),
 			},
 			{ id: 'created_gmt', label: __( 'Submitted (UTC)', 'alkamy-custom-types' ) },
 		],
@@ -126,7 +221,7 @@ export function FormsScreen( { boot }: { boot: BootConfig } ) {
 		() => [
 			{
 				id: 'edit',
-				label: __( 'Open Form Editor', 'alkamy-custom-types' ),
+				label: __( 'Edit', 'alkamy-custom-types' ),
 				isPrimary: true,
 				callback: ( rows: FormItem[] ) => {
 					if ( rows[ 0 ] ) {
@@ -136,7 +231,7 @@ export function FormsScreen( { boot }: { boot: BootConfig } ) {
 			},
 			{
 				id: 'copy-shortcode',
-				label: __( 'Copy Shortcode', 'alkamy-custom-types' ),
+				label: __( 'Copy shortcode', 'alkamy-custom-types' ),
 				callback: ( rows: FormItem[] ) => {
 					const r = rows[ 0 ];
 					if ( r && navigator.clipboard ) {
@@ -149,22 +244,21 @@ export function FormsScreen( { boot }: { boot: BootConfig } ) {
 				id: 'delete',
 				label: __( 'Delete', 'alkamy-custom-types' ),
 				isDestructive: true,
-				callback: async ( rows: FormItem[] ) => {
-					for ( const r of rows ) {
-						await apiDelete( `/forms/${ r.id }` );
+				callback: ( rows: FormItem[] ) => {
+					if ( rows.length ) {
+						setPendingDeleteForms( rows );
 					}
-					loadForms();
 				},
 			},
 		],
-		[ boot.urls.formEditor, loadForms ]
+		[ boot.urls.formEditor ]
 	);
 
 	const entryActions = useMemo(
 		() => [
 			{
 				id: 'inspect',
-				label: __( 'Inspect Payload', 'alkamy-custom-types' ),
+				label: __( 'View submission', 'alkamy-custom-types' ),
 				isPrimary: true,
 				callback: ( rows: EntryItem[] ) => {
 					if ( rows[ 0 ] ) {
@@ -174,23 +268,26 @@ export function FormsScreen( { boot }: { boot: BootConfig } ) {
 			},
 			{
 				id: 'approve',
-				label: __( 'Mark Approved', 'alkamy-custom-types' ),
+				label: __( 'Mark approved', 'alkamy-custom-types' ),
 				callback: async ( rows: EntryItem[] ) => {
-					for ( const r of rows ) {
-						await apiPut( `/entries/${ r.id }`, { status: 'approved' } );
+					try {
+						for ( const r of rows ) {
+							await apiPut( `/entries/${ r.id }`, { status: 'approved' } );
+						}
+						loadEntries();
+					} catch ( err: unknown ) {
+						setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Could not update submission.', 'alkamy-custom-types' ) } );
 					}
-					loadEntries();
 				},
 			},
 			{
 				id: 'delete',
 				label: __( 'Delete', 'alkamy-custom-types' ),
 				isDestructive: true,
-				callback: async ( rows: EntryItem[] ) => {
-					for ( const r of rows ) {
-						await apiDelete( `/entries/${ r.id }` );
+				callback: ( rows: EntryItem[] ) => {
+					if ( rows.length ) {
+						setPendingDeleteEntries( rows );
 					}
-					loadEntries();
 				},
 			},
 		],
@@ -200,9 +297,8 @@ export function FormsScreen( { boot }: { boot: BootConfig } ) {
 	return (
 		<div className="alkamy-ct-shell">
 			<Page
-				title={ __( 'Frontend Forms', 'alkamy-custom-types' ) }
-				subTitle={ __( 'Publish accessible Gutenberg & shortcode forms that create CPT posts, insert HPOS Custom Table rows, or collect entries.', 'alkamy-custom-types' ) }
-				badges={ <span className="alkamy-ct-badge alkamy-ct-badge--neutral">{ tab === 'forms' ? `${ formsTotal } forms` : `${ entriesTotal } entries` }</span> }
+				title={ __( 'Forms', 'alkamy-custom-types' ) }
+				subTitle={ __( 'Build and publish forms to collect submissions, create posts, or add records to custom tables.', 'alkamy-custom-types' ) }
 				actions={
 					<Button
 						variant="primary"
@@ -249,10 +345,18 @@ export function FormsScreen( { boot }: { boot: BootConfig } ) {
 						view={ formsView }
 						onChangeView={ setFormsView }
 						actions={ formActions }
-						paginationInfo={ { totalItems: formsTotal, totalPages: Math.max( 1, Math.ceil( formsTotal / 20 ) ) } }
+						paginationInfo={ { totalItems: formsTotal, totalPages: formsTotalPages } }
 						defaultLayouts={ { table: {}, list: {} } }
 						isLoading={ loading }
 						getItemId={ ( item ) => String( item.id ) }
+						empty={
+							<div className="alkamy-ct-dataviews-empty">
+								<p>{ __( 'No forms yet. Create one to collect visitor submissions or add records directly to your site.', 'alkamy-custom-types' ) }</p>
+								<Button variant="secondary" size="compact" href={ boot.urls.formEditor }>
+									{ __( 'New Form', 'alkamy-custom-types' ) }
+								</Button>
+							</div>
+						}
 					/>
 				) : (
 					<DataViews
@@ -261,10 +365,15 @@ export function FormsScreen( { boot }: { boot: BootConfig } ) {
 						view={ entriesView }
 						onChangeView={ setEntriesView }
 						actions={ entryActions }
-						paginationInfo={ { totalItems: entriesTotal, totalPages: Math.max( 1, Math.ceil( entriesTotal / 20 ) ) } }
+						paginationInfo={ { totalItems: entriesTotal, totalPages: entriesTotalPages } }
 						defaultLayouts={ { table: {}, list: {} } }
 						isLoading={ loading }
 						getItemId={ ( item ) => String( item.id ) }
+						empty={
+							<div className="alkamy-ct-dataviews-empty">
+								<p>{ __( 'No submissions yet. Submissions will appear here as soon as visitors submit your forms.', 'alkamy-custom-types' ) }</p>
+							</div>
+						}
 					/>
 				) }
 			</Page>
@@ -276,15 +385,41 @@ export function FormsScreen( { boot }: { boot: BootConfig } ) {
 					className="alkamy-ct-modal"
 					size="medium"
 				>
-					<pre style={ { background: '#f6f7f7', padding: '12px', borderRadius: '6px', overflow: 'auto', fontSize: '12px' } }>
+					<pre className="alkamy-ct-code alkamy-ct-code--block" style={ { margin: 0, maxHeight: '360px', overflow: 'auto' } }>
 						{ JSON.stringify( inspecting.payload, null, 2 ) }
 					</pre>
 					<div className="alkamy-ct-modal-footer">
-						<Button variant="primary" onClick={ () => setInspecting( null ) }>
+						<Button variant="primary" size="compact" onClick={ () => setInspecting( null ) }>
 							{ __( 'Close', 'alkamy-custom-types' ) }
 						</Button>
 					</div>
 				</Modal>
+			) }
+			{ pendingDeleteForms && (
+				<ConfirmDeleteModal
+					title={ __( 'Delete Form', 'alkamy-custom-types' ) }
+					message={
+						pendingDeleteForms.length === 1
+							? `${ __( 'Delete', 'alkamy-custom-types' ) } “${ pendingDeleteForms[ 0 ].title }”? ${ __( 'Existing submissions remain stored.', 'alkamy-custom-types' ) }`
+							: `${ __( 'Delete', 'alkamy-custom-types' ) } ${ pendingDeleteForms.length } ${ __( 'forms? Existing submissions remain stored.', 'alkamy-custom-types' ) }`
+					}
+					busy={ deleting }
+					onConfirm={ confirmDeleteForms }
+					onCancel={ () => setPendingDeleteForms( null ) }
+				/>
+			) }
+			{ pendingDeleteEntries && (
+				<ConfirmDeleteModal
+					title={ __( 'Delete Submission', 'alkamy-custom-types' ) }
+					message={
+						pendingDeleteEntries.length === 1
+							? `${ __( 'Delete submission', 'alkamy-custom-types' ) } #${ pendingDeleteEntries[ 0 ].id }? ${ __( 'This cannot be undone.', 'alkamy-custom-types' ) }`
+							: `${ __( 'Delete', 'alkamy-custom-types' ) } ${ pendingDeleteEntries.length } ${ __( 'submissions? This cannot be undone.', 'alkamy-custom-types' ) }`
+					}
+					busy={ deleting }
+					onConfirm={ confirmDeleteEntries }
+					onCancel={ () => setPendingDeleteEntries( null ) }
+				/>
 			) }
 			<PluginFooter version={ boot.version } />
 		</div>

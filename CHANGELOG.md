@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.1 — 2026-12-25
+
+- Rewrote admin microcopy, subtitles, menu labels, starter blueprints, empty states, and notices into plain WordPress English (removing internal developer jargon and fixing 3 factual mismatches in starter blueprint descriptions).
+- Fixed `@wordpress/admin-ui@3.4.1` hashed CSS Module selectors so page headers stay static below `#wpadminbar` and 2-column workspaces stretch cleanly to the footer.
+- Fixed `wp-admin` `common.css` cascade-layer overrides on `<Page>` `h1` and subtitles, corrected inverted WPDS surface tokens (fixing invisible pills), aligned paired form controls (`__next40pxDefaultSize` / `__nextHasNoMarginBottom`), and raised muted-text contrast to WCAG AA.
+- Upgraded Overview layout (4-column stat grid, hairline Browse Records list, balanced 2×2 Starter Blueprints grid), prevented DataViews column clipping on Post Types and Custom Tables, removed non-entity header count badges, upgraded embedded Block Editor / classic metabox footers, and added delete confirmation modals across all screens.
+
 ## 1.2.0 — 2026-12-25
 
 - Replaced all schema configuration modals with dedicated server-routed 2-column WPDS editor pages for Post Types, Taxonomies, Field Groups, Custom Tables, DataViews, and Options Pages.

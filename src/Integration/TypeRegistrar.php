@@ -598,6 +598,10 @@ final class TypeRegistrar {
 			}
 			echo '</div>';
 		}
+		echo '<div style="margin-top:4px;padding-top:10px;border-top:1px solid #dbdbdb;display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#6e6e6e;">';
+		echo '<span style="font-weight:500;color:#1e1e1e;">Alkamy &middot; ' . esc_html__( 'Custom Types', 'alkamy-custom-types' ) . '</span>';
+		echo '<span>v' . esc_html( ALKAMY_CUSTOM_TYPES_VERSION ) . '</span>';
+		echo '</div>';
 		echo '</div>';
 	}
 

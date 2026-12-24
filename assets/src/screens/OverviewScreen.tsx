@@ -28,7 +28,7 @@ export function OverviewScreen( { boot }: { boot: BootConfig } ) {
 		} catch ( err: unknown ) {
 			setNotice( {
 				status: 'error',
-				message: err instanceof Error ? err.message : __( 'Failed to load overview.', 'alkamy-custom-types' ),
+				message: err instanceof Error ? err.message : __( 'Could not load overview.', 'alkamy-custom-types' ),
 			} );
 		} finally {
 			setLoading( false );
@@ -46,7 +46,7 @@ export function OverviewScreen( { boot }: { boot: BootConfig } ) {
 			await apiPost( '/blueprints/install', { id } );
 			setNotice( {
 				status: 'success',
-				message: `${ __( 'Installed starter blueprint:', 'alkamy-custom-types' ) } ${ title }`,
+				message: `${ __( 'Installed blueprint:', 'alkamy-custom-types' ) } ${ title }`,
 			} );
 			await load();
 		} catch ( err: unknown ) {
@@ -69,12 +69,12 @@ export function OverviewScreen( { boot }: { boot: BootConfig } ) {
 			);
 			setNotice( {
 				status: 'success',
-				message: __( 'Exported full blueprint JSON.', 'alkamy-custom-types' ),
+				message: __( 'Blueprint exported.', 'alkamy-custom-types' ),
 			} );
 		} catch ( err: unknown ) {
 			setNotice( {
 				status: 'error',
-				message: err instanceof Error ? err.message : __( 'Export failed.', 'alkamy-custom-types' ),
+				message: err instanceof Error ? err.message : __( 'Could not export blueprint.', 'alkamy-custom-types' ),
 			} );
 		}
 	};
@@ -85,17 +85,17 @@ export function OverviewScreen( { boot }: { boot: BootConfig } ) {
 		{ label: __( 'Taxonomies', 'alkamy-custom-types' ), value: counts.taxonomies ?? 0, href: boot.urls.taxonomies },
 		{ label: __( 'Field Groups', 'alkamy-custom-types' ), value: counts.field_groups ?? 0, href: boot.urls.fieldGroups },
 		{ label: __( 'Custom Tables', 'alkamy-custom-types' ), value: counts.tables ?? 0, href: boot.urls.tables },
-		{ label: __( 'Saved DataViews', 'alkamy-custom-types' ), value: counts.views ?? 0, href: boot.urls.views },
+		{ label: __( 'Admin Views', 'alkamy-custom-types' ), value: counts.views ?? 0, href: boot.urls.views },
 		{ label: __( 'Options Pages', 'alkamy-custom-types' ), value: counts.options_pages ?? 0, href: boot.urls.optionsPages },
-		{ label: __( 'Frontend Forms', 'alkamy-custom-types' ), value: counts.forms ?? 0, href: boot.urls.forms },
-		{ label: __( 'Form Entries', 'alkamy-custom-types' ), value: counts.entries ?? 0, href: boot.urls.forms },
+		{ label: __( 'Forms', 'alkamy-custom-types' ), value: counts.forms ?? 0, href: boot.urls.forms },
+		{ label: __( 'Submissions', 'alkamy-custom-types' ), value: counts.entries ?? 0, href: `${ boot.urls.forms }&tab=submissions` },
 	];
 
 	return (
 		<div className="alkamy-ct-shell">
 			<Page
 				title={ __( 'Custom Types', 'alkamy-custom-types' ) }
-				subTitle={ __( 'Design Custom Post Types, Taxonomies, Custom Fields, HPOS Custom Tables, DataViews, Options Pages, and Frontend Forms in one WPDS studio.', 'alkamy-custom-types' ) }
+				subTitle={ __( 'Create and manage custom post types, fields, tables, admin views, and forms in one place.', 'alkamy-custom-types' ) }
 				actions={
 					<div className="alkamy-ct-header-actions">
 						<Button
@@ -115,20 +115,20 @@ export function OverviewScreen( { boot }: { boot: BootConfig } ) {
 									<MenuGroup label={ __( 'Create', 'alkamy-custom-types' ) }>
 										<MenuItem href={ boot.urls.fieldGroupEditor }>{ __( 'New Field Group', 'alkamy-custom-types' ) }</MenuItem>
 										<MenuItem href={ boot.urls.tableEditor }>{ __( 'New Custom Table', 'alkamy-custom-types' ) }</MenuItem>
-										<MenuItem href={ boot.urls.viewEditor }>{ __( 'New DataView Preset', 'alkamy-custom-types' ) }</MenuItem>
-										<MenuItem href={ boot.urls.formEditor }>{ __( 'New Frontend Form', 'alkamy-custom-types' ) }</MenuItem>
+										<MenuItem href={ boot.urls.viewEditor }>{ __( 'New Admin View', 'alkamy-custom-types' ) }</MenuItem>
+										<MenuItem href={ boot.urls.formEditor }>{ __( 'New Form', 'alkamy-custom-types' ) }</MenuItem>
 									</MenuGroup>
-									<MenuGroup label={ __( 'Portability', 'alkamy-custom-types' ) }>
+									<MenuGroup label={ __( 'Import & Export', 'alkamy-custom-types' ) }>
 										<MenuItem
 											onClick={ () => {
 												onClose();
 												handleExportBlueprint();
 											} }
 										>
-											{ __( 'Export Blueprint JSON', 'alkamy-custom-types' ) }
+											{ __( 'Export blueprint', 'alkamy-custom-types' ) }
 										</MenuItem>
 										<MenuItem href={ boot.urls.settings }>
-											{ __( 'Import ACF / SCF JSON', 'alkamy-custom-types' ) }
+											{ __( 'Import ACF or SCF JSON', 'alkamy-custom-types' ) }
 										</MenuItem>
 									</MenuGroup>
 								</>
@@ -147,7 +147,10 @@ export function OverviewScreen( { boot }: { boot: BootConfig } ) {
 
 				<div className="alkamy-ct-content">
 					{ loading ? (
-						<Spinner />
+						<div className="alkamy-ct-spinner-wrap" role="status">
+							<Spinner />
+							<span>{ __( 'Loading overview…', 'alkamy-custom-types' ) }</span>
+						</div>
 					) : (
 						<>
 							<div className="alkamy-ct-stats-grid">
@@ -162,31 +165,43 @@ export function OverviewScreen( { boot }: { boot: BootConfig } ) {
 							{ ( ( data?.post_types?.length ?? 0 ) > 0 || ( data?.tables?.length ?? 0 ) > 0 ) && (
 								<>
 									<h2 className="alkamy-ct-section-title">
-										{ __( 'Open Live DataViews', 'alkamy-custom-types' ) }
+										{ __( 'Browse Records', 'alkamy-custom-types' ) }
 									</h2>
-									<div className="alkamy-ct-pill-list" style={ { marginBottom: '20px' } }>
+									<div className="alkamy-ct-browse-list">
 										{ ( data?.post_types ?? [] ).map( ( pt ) => (
-											<Button
-												key={ `pt-${ pt.slug }` }
-												variant="secondary"
-												size="compact"
-												href={ `${ boot.recordsUrl }&kind=post_type&target=${ encodeURIComponent( pt.slug ) }` }
-											>
-												{ `${ pt.plural_label } (CPT)` }
-											</Button>
+											<div key={ `pt-${ pt.slug }` } className="alkamy-ct-browse-row">
+												<div className="alkamy-ct-browse-row__info">
+													<span className="alkamy-ct-browse-row__title">{ pt.plural_label }</span>
+													<span className="alkamy-ct-pill">{ __( 'Post Type', 'alkamy-custom-types' ) }</span>
+												</div>
+												<Button
+													variant="tertiary"
+													size="compact"
+													href={ `${ boot.recordsUrl }&kind=post_type&target=${ encodeURIComponent( pt.slug ) }` }
+												>
+													{ __( 'View records', 'alkamy-custom-types' ) }
+												</Button>
+											</div>
 										) ) }
 										{ ( data?.tables ?? [] ).map( ( tbl ) => (
-											<Button
-												key={ `tbl-${ tbl.slug }` }
-												variant="secondary"
-												size="compact"
-												href={ `${ boot.recordsUrl }&kind=custom_table&target=${ encodeURIComponent( tbl.slug ) }` }
-											>
-												{ `${ tbl.plural_label } (${ tbl.row_count ?? 0 } rows)` }
-											</Button>
+											<div key={ `tbl-${ tbl.slug }` } className="alkamy-ct-browse-row">
+												<div className="alkamy-ct-browse-row__info">
+													<span className="alkamy-ct-browse-row__title">{ tbl.plural_label }</span>
+													<span className="alkamy-ct-pill">{ __( 'Custom Table', 'alkamy-custom-types' ) }</span>
+													<span className="alkamy-ct-muted">
+														{ `${ tbl.row_count ?? 0 } ${ ( tbl.row_count ?? 0 ) === 1 ? __( 'record', 'alkamy-custom-types' ) : __( 'records', 'alkamy-custom-types' ) }` }
+													</span>
+												</div>
+												<Button
+													variant="tertiary"
+													size="compact"
+													href={ `${ boot.recordsUrl }&kind=custom_table&target=${ encodeURIComponent( tbl.slug ) }` }
+												>
+													{ __( 'View records', 'alkamy-custom-types' ) }
+												</Button>
+											</div>
 										) ) }
 									</div>
-									<hr className="alkamy-ct-section-divider" />
 								</>
 							) }
 
@@ -207,7 +222,7 @@ export function OverviewScreen( { boot }: { boot: BootConfig } ) {
 												) ) }
 											</div>
 										</div>
-										<div>
+										<div className="alkamy-ct-blueprint-card__actions">
 											<Button
 												variant="secondary"
 												size="compact"

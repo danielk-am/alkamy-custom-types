@@ -105,9 +105,9 @@ final class AdminScreens {
 			array( 'alkamy-custom-types-taxonomies', __( 'Taxonomies', 'alkamy-custom-types' ), Capabilities::READ, 'taxonomies' ),
 			array( 'alkamy-custom-types-field-groups', __( 'Field Groups', 'alkamy-custom-types' ), Capabilities::READ, 'field_groups' ),
 			array( 'alkamy-custom-types-tables', __( 'Custom Tables', 'alkamy-custom-types' ), Capabilities::READ, 'tables' ),
-			array( 'alkamy-custom-types-views', __( 'DataViews', 'alkamy-custom-types' ), Capabilities::READ, 'views' ),
+			array( 'alkamy-custom-types-views', __( 'Admin Views', 'alkamy-custom-types' ), Capabilities::READ, 'views' ),
 			array( 'alkamy-custom-types-options-pages', __( 'Options Pages', 'alkamy-custom-types' ), Capabilities::READ, 'options_pages' ),
-			array( 'alkamy-custom-types-forms', __( 'Frontend Forms', 'alkamy-custom-types' ), Capabilities::READ, 'forms' ),
+			array( 'alkamy-custom-types-forms', __( 'Forms', 'alkamy-custom-types' ), Capabilities::READ, 'forms' ),
 			array( 'alkamy-custom-types-settings', __( 'Tools & Settings', 'alkamy-custom-types' ), Capabilities::MANAGE, 'settings' ),
 		);
 
@@ -144,7 +144,7 @@ final class AdminScreens {
 			array( 'alkamy-custom-types-taxonomy-editor', __( 'Taxonomy Editor', 'alkamy-custom-types' ), Capabilities::EDIT, 'taxonomy_editor' ),
 			array( 'alkamy-custom-types-field-group-editor', __( 'Field Group Editor', 'alkamy-custom-types' ), Capabilities::EDIT, 'field_group_editor' ),
 			array( 'alkamy-custom-types-table-editor', __( 'Custom Table Editor', 'alkamy-custom-types' ), Capabilities::MANAGE_TABLES, 'table_editor' ),
-			array( 'alkamy-custom-types-view-editor', __( 'DataView Editor', 'alkamy-custom-types' ), Capabilities::EDIT, 'view_editor' ),
+			array( 'alkamy-custom-types-view-editor', __( 'Admin View Editor', 'alkamy-custom-types' ), Capabilities::EDIT, 'view_editor' ),
 			array( 'alkamy-custom-types-options-page-editor', __( 'Options Page Editor', 'alkamy-custom-types' ), Capabilities::EDIT, 'options_page_editor' ),
 			array( 'alkamy-custom-types-form-editor', __( 'Form Editor', 'alkamy-custom-types' ), Capabilities::EDIT, 'form_editor' ),
 		);
@@ -172,10 +172,10 @@ final class AdminScreens {
 				'edit.php?post_type=' . $slug,
 				sprintf(
 					/* translators: %s: post type plural label */
-					__( '%s DataView', 'alkamy-custom-types' ),
+					__( '%s Admin View', 'alkamy-custom-types' ),
 					! empty( $cpt['plural_label'] ) ? (string) $cpt['plural_label'] : $slug
 				),
-				__( 'DataView', 'alkamy-custom-types' ),
+				__( 'Admin View', 'alkamy-custom-types' ),
 				Capabilities::READ,
 				'alkamy-records-cpt-' . $slug,
 				array( $this, 'render_root' )
@@ -295,23 +295,26 @@ final class AdminScreens {
 		$deps = array_values( array_unique( array_merge( (array) ( $asset['dependencies'] ?? array() ), array( 'wp-components', 'wp-api-fetch', 'wp-element', 'wp-i18n' ) ) ) );
 
 		wp_enqueue_style( 'wp-components' );
+		$style_deps = array( 'wp-components' );
 		if ( wp_style_is( 'wp-theme', 'registered' ) ) {
 			wp_enqueue_style( 'wp-theme' );
+			$style_deps[] = 'wp-theme';
 		}
 
 		if ( file_exists( ALKAMY_CUSTOM_TYPES_DIR . 'build/index.css' ) ) {
 			wp_enqueue_style(
 				'alkamy-custom-types-admin-components',
 				ALKAMY_CUSTOM_TYPES_URL . 'build/index.css',
-				array( 'wp-components' ),
+				$style_deps,
 				(string) ( $asset['version'] ?? ALKAMY_CUSTOM_TYPES_VERSION )
 			);
+			$style_deps[] = 'alkamy-custom-types-admin-components';
 		}
 		if ( file_exists( ALKAMY_CUSTOM_TYPES_DIR . 'build/style-index.css' ) ) {
 			wp_enqueue_style(
 				'alkamy-custom-types-admin',
 				ALKAMY_CUSTOM_TYPES_URL . 'build/style-index.css',
-				array( 'wp-components' ),
+				$style_deps,
 				(string) ( $asset['version'] ?? ALKAMY_CUSTOM_TYPES_VERSION )
 			);
 		}

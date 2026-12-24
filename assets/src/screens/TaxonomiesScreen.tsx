@@ -6,13 +6,15 @@ import { Button, Notice } from '@wordpress/components';
 import { apiDelete, apiGet, buildQuery, type ListResponse } from '../api';
 import type { BootConfig, TaxonomyItem } from '../types';
 import { PluginFooter } from '../components/PluginFooter';
-import { StatusBadge } from '../components/SelectField';
+import { ConfirmDeleteModal, StatusBadge } from '../components/SelectField';
 
 export function TaxonomiesScreen( { boot }: { boot: BootConfig } ) {
 	const [ items, setItems ] = useState<TaxonomyItem[]>( [] );
 	const [ total, setTotal ] = useState( 0 );
 	const [ totalPages, setTotalPages ] = useState( 1 );
 	const [ loading, setLoading ] = useState( true );
+	const [ deleting, setDeleting ] = useState( false );
+	const [ pendingDelete, setPendingDelete ] = useState<TaxonomyItem[] | null>( null );
 	const [ notice, setNotice ] = useState<{ status: 'success' | 'error'; message: string } | null>( null );
 
 	const [ view, setView ] = useState<View>( {
@@ -33,7 +35,7 @@ export function TaxonomiesScreen( { boot }: { boot: BootConfig } ) {
 			setTotal( res.total );
 			setTotalPages( Math.max( 1, res.total_pages ) );
 		} catch ( err: unknown ) {
-			setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Failed to load taxonomies.', 'alkamy-custom-types' ) } );
+			setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Could not load taxonomies.', 'alkamy-custom-types' ) } );
 		} finally {
 			setLoading( false );
 		}
@@ -43,6 +45,31 @@ export function TaxonomiesScreen( { boot }: { boot: BootConfig } ) {
 		load();
 	}, [ load ] );
 
+	const confirmDelete = async () => {
+		if ( ! pendingDelete?.length ) {
+			return;
+		}
+		setDeleting( true );
+		try {
+			for ( const r of pendingDelete ) {
+				await apiDelete( `/taxonomies/${ r.id }` );
+			}
+			setNotice( {
+				status: 'success',
+				message:
+					pendingDelete.length === 1
+						? __( 'Taxonomy deleted.', 'alkamy-custom-types' )
+						: `${ pendingDelete.length } ${ __( 'taxonomies deleted.', 'alkamy-custom-types' ) }`,
+			} );
+			setPendingDelete( null );
+			await load();
+		} catch ( err: unknown ) {
+			setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Could not delete taxonomy.', 'alkamy-custom-types' ) } );
+		} finally {
+			setDeleting( false );
+		}
+	};
+
 	const fields = useMemo<Field<TaxonomyItem>[]>(
 		() => [
 			{
@@ -50,7 +77,7 @@ export function TaxonomiesScreen( { boot }: { boot: BootConfig } ) {
 				label: __( 'Taxonomy', 'alkamy-custom-types' ),
 				enableHiding: false,
 				render: ( { item } ) => (
-					<a href={ `${ boot.urls.taxonomyEditor }&id=${ item.id }` } style={ { fontWeight: 600, textDecoration: 'none' } }>
+					<a href={ `${ boot.urls.taxonomyEditor }&id=${ item.id }` } className="alkamy-ct-row-title-link">
 						{ item.plural_label }
 					</a>
 				),
@@ -67,8 +94,8 @@ export function TaxonomiesScreen( { boot }: { boot: BootConfig } ) {
 			},
 			{
 				id: 'hierarchical',
-				label: __( 'Hierarchical', 'alkamy-custom-types' ),
-				render: ( { item } ) => ( item.hierarchical ? __( 'Category-style', 'alkamy-custom-types' ) : __( 'Tag-style', 'alkamy-custom-types' ) ),
+				label: __( 'Style', 'alkamy-custom-types' ),
+				render: ( { item } ) => ( item.hierarchical ? __( 'Categories', 'alkamy-custom-types' ) : __( 'Tags', 'alkamy-custom-types' ) ),
 			},
 			{
 				id: 'status',
@@ -83,7 +110,7 @@ export function TaxonomiesScreen( { boot }: { boot: BootConfig } ) {
 		() => [
 			{
 				id: 'edit',
-				label: __( 'Edit Taxonomy', 'alkamy-custom-types' ),
+				label: __( 'Edit', 'alkamy-custom-types' ),
 				isPrimary: true,
 				callback: ( rows: TaxonomyItem[] ) => {
 					if ( rows[ 0 ] ) {
@@ -95,24 +122,21 @@ export function TaxonomiesScreen( { boot }: { boot: BootConfig } ) {
 				id: 'delete',
 				label: __( 'Delete', 'alkamy-custom-types' ),
 				isDestructive: true,
-				callback: async ( rows: TaxonomyItem[] ) => {
-					for ( const r of rows ) {
-						await apiDelete( `/taxonomies/${ r.id }` );
+				callback: ( rows: TaxonomyItem[] ) => {
+					if ( rows.length ) {
+						setPendingDelete( rows );
 					}
-					setNotice( { status: 'success', message: __( 'Deleted taxonomy.', 'alkamy-custom-types' ) } );
-					load();
 				},
 			},
 		],
-		[ boot.urls.taxonomyEditor, load ]
+		[ boot.urls.taxonomyEditor ]
 	);
 
 	return (
 		<div className="alkamy-ct-shell">
 			<Page
 				title={ __( 'Taxonomies', 'alkamy-custom-types' ) }
-				subTitle={ __( 'Attach hierarchical or tag-style taxonomies to core or custom post types.', 'alkamy-custom-types' ) }
-				badges={ <span className="alkamy-ct-badge alkamy-ct-badge--neutral">{ `${ total } ${ __( 'total', 'alkamy-custom-types' ) }` }</span> }
+				subTitle={ __( 'Group and organize content with custom categories and tags.', 'alkamy-custom-types' ) }
 				actions={
 					<Button variant="primary" size="compact" href={ boot.urls.taxonomyEditor }>
 						{ __( 'New Taxonomy', 'alkamy-custom-types' ) }
@@ -134,9 +158,30 @@ export function TaxonomiesScreen( { boot }: { boot: BootConfig } ) {
 					defaultLayouts={ { table: {}, list: {} } }
 					isLoading={ loading }
 					getItemId={ ( item ) => String( item.id ) }
+					empty={
+						<div className="alkamy-ct-dataviews-empty">
+							<p>{ __( 'No custom taxonomies yet. Create one to group posts with custom categories or tags.', 'alkamy-custom-types' ) }</p>
+							<Button variant="secondary" size="compact" href={ boot.urls.taxonomyEditor }>
+								{ __( 'New Taxonomy', 'alkamy-custom-types' ) }
+							</Button>
+						</div>
+					}
 				/>
 			</Page>
 			<PluginFooter version={ boot.version } />
+			{ pendingDelete && (
+				<ConfirmDeleteModal
+					title={ __( 'Delete Taxonomy', 'alkamy-custom-types' ) }
+					message={
+						pendingDelete.length === 1
+							? `${ __( 'Delete', 'alkamy-custom-types' ) } “${ pendingDelete[ 0 ].plural_label }”? ${ __( 'This cannot be undone.', 'alkamy-custom-types' ) }`
+							: `${ __( 'Delete', 'alkamy-custom-types' ) } ${ pendingDelete.length } ${ __( 'taxonomies? This cannot be undone.', 'alkamy-custom-types' ) }`
+					}
+					busy={ deleting }
+					onConfirm={ confirmDelete }
+					onCancel={ () => setPendingDelete( null ) }
+				/>
+			) }
 		</div>
 	);
 }

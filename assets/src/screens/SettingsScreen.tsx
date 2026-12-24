@@ -12,6 +12,16 @@ interface SettingsPayload {
 	tables: CustomTableItem[];
 }
 
+const IMPORT_KEY_LABELS: Record<string, string> = {
+	post_types: __( 'Post Types', 'alkamy-custom-types' ),
+	taxonomies: __( 'Taxonomies', 'alkamy-custom-types' ),
+	field_groups: __( 'Field Groups', 'alkamy-custom-types' ),
+	tables: __( 'Custom Tables', 'alkamy-custom-types' ),
+	views: __( 'Admin Views', 'alkamy-custom-types' ),
+	options_pages: __( 'Options Pages', 'alkamy-custom-types' ),
+	forms: __( 'Forms', 'alkamy-custom-types' ),
+};
+
 export function SettingsScreen( { boot }: { boot: BootConfig } ) {
 	const [ settings, setSettings ] = useState<PluginSettings | null>( null );
 	const [ postTypes, setPostTypes ] = useState<PostTypeItem[]>( [] );
@@ -30,7 +40,7 @@ export function SettingsScreen( { boot }: { boot: BootConfig } ) {
 				setTables( res.tables );
 			} )
 			.catch( ( err: unknown ) => {
-				setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Failed to load settings.', 'alkamy-custom-types' ) } );
+				setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Could not load settings.', 'alkamy-custom-types' ) } );
 			} )
 			.finally( () => setLoading( false ) );
 	}, [] );
@@ -46,7 +56,7 @@ export function SettingsScreen( { boot }: { boot: BootConfig } ) {
 			setSettings( res.settings );
 			setNotice( { status: 'success', message: __( 'Settings saved.', 'alkamy-custom-types' ) } );
 		} catch ( err: unknown ) {
-			setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Failed to save settings.', 'alkamy-custom-types' ) } );
+			setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Could not save settings.', 'alkamy-custom-types' ) } );
 		} finally {
 			setSaving( false );
 		}
@@ -65,21 +75,25 @@ export function SettingsScreen( { boot }: { boot: BootConfig } ) {
 			const res = await apiPost<{ imported: Record<string, number> }>( endpoint, body );
 			const summary = Object.entries( res.imported )
 				.filter( ( [ , count ] ) => count > 0 )
-				.map( ( [ k, count ] ) => `${ k }: ${ count }` )
+				.map( ( [ k, count ] ) => `${ IMPORT_KEY_LABELS[ k ] ?? k }: ${ count }` )
 				.join( ', ' );
-			setNotice( { status: 'success', message: `${ __( 'Imported successfully:', 'alkamy-custom-types' ) } ${ summary || '0 items' }` } );
+			setNotice( { status: 'success', message: `${ __( 'Import complete:', 'alkamy-custom-types' ) } ${ summary || __( '0 items', 'alkamy-custom-types' ) }` } );
 			setImportJson( '' );
 		} catch ( err: unknown ) {
-			setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Invalid JSON payload.', 'alkamy-custom-types' ) } );
+			setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Could not read the JSON. Check the format and try again.', 'alkamy-custom-types' ) } );
 		} finally {
 			setImporting( false );
 		}
 	};
 
 	const handleExport = async () => {
-		const res = await apiGet<{ export: Record<string, unknown> }>( '/blueprints' );
-		downloadTextFile( 'alkamy-custom-types-blueprint.json', JSON.stringify( res.export, null, 2 ), 'application/json' );
-		setNotice( { status: 'success', message: __( 'Downloaded blueprint JSON.', 'alkamy-custom-types' ) } );
+		try {
+			const res = await apiGet<{ export: Record<string, unknown> }>( '/blueprints' );
+			downloadTextFile( 'alkamy-custom-types-blueprint.json', JSON.stringify( res.export, null, 2 ), 'application/json' );
+			setNotice( { status: 'success', message: __( 'Blueprint exported.', 'alkamy-custom-types' ) } );
+		} catch ( err: unknown ) {
+			setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Could not export blueprint.', 'alkamy-custom-types' ) } );
+		}
 	};
 
 	const toggleSlug = ( key: 'mcp_public_post_types' | 'mcp_public_tables', slug: string, checked: boolean ) => {
@@ -95,10 +109,10 @@ export function SettingsScreen( { boot }: { boot: BootConfig } ) {
 		<div className="alkamy-ct-shell">
 			<Page
 				title={ __( 'Tools & Settings', 'alkamy-custom-types' ) }
-				subTitle={ __( 'Import ACF/SCF JSON, export portable blueprints, and configure Block Bindings and safe-by-default MCP exposure.', 'alkamy-custom-types' ) }
+				subTitle={ __( 'Configure editor integrations, AI tool access, and import or export your site setup.', 'alkamy-custom-types' ) }
 				actions={
 					<Button variant="primary" size="compact" isBusy={ saving } onClick={ handleSave }>
-						{ __( 'Save Settings', 'alkamy-custom-types' ) }
+						{ __( 'Save Changes', 'alkamy-custom-types' ) }
 					</Button>
 				}
 			>
@@ -112,89 +126,104 @@ export function SettingsScreen( { boot }: { boot: BootConfig } ) {
 
 				<div className="alkamy-ct-content" style={ { maxWidth: '780px' } }>
 					{ loading || ! settings ? (
-						<Spinner />
+						<div className="alkamy-ct-spinner-wrap" role="status">
+							<Spinner />
+							<span>{ __( 'Loading settings…', 'alkamy-custom-types' ) }</span>
+						</div>
 					) : (
 						<>
 							<h2 className="alkamy-ct-section-title">{ __( 'WordPress Editor & Block Bindings', 'alkamy-custom-types' ) }</h2>
-							<ToggleControl
-								label={ __( 'Enable native Block Bindings source (alkamy/field)', 'alkamy-custom-types' ) }
-								help={ __( 'Allows core blocks to bind directly to fields explicitly marked allow_in_bindings.', 'alkamy-custom-types' ) }
-								checked={ settings.enable_block_bindings }
-								onChange={ ( v ) => setSettings( { ...settings, enable_block_bindings: v } ) }
-							/>
-							<ToggleControl
-								label={ __( 'Enable Block Editor Custom Fields sidebar', 'alkamy-custom-types' ) }
-								checked={ settings.enable_editor_sidebar }
-								onChange={ ( v ) => setSettings( { ...settings, enable_editor_sidebar: v } ) }
-							/>
+							<div style={ { display: 'grid', gap: '12px' } }>
+								<ToggleControl
+									__nextHasNoMarginBottom
+									label={ __( 'Enable Block Bindings', 'alkamy-custom-types' ) }
+									help={ __( 'Allow core blocks to display fields that have Block Bindings enabled (alkamy/field).', 'alkamy-custom-types' ) }
+									checked={ settings.enable_block_bindings }
+									onChange={ ( v ) => setSettings( { ...settings, enable_block_bindings: v } ) }
+								/>
+								<ToggleControl
+									__nextHasNoMarginBottom
+									label={ __( 'Show Custom Fields panel in Block Editor', 'alkamy-custom-types' ) }
+									help={ __( 'Display matching field groups in the post inspector sidebar.', 'alkamy-custom-types' ) }
+									checked={ settings.enable_editor_sidebar }
+									onChange={ ( v ) => setSettings( { ...settings, enable_editor_sidebar: v } ) }
+								/>
+							</div>
 
 							<hr className="alkamy-ct-section-divider" />
-							<h2 className="alkamy-ct-section-title">{ __( 'WordPress Abilities API & MCP Public Opt-In', 'alkamy-custom-types' ) }</h2>
-							<p style={ { fontSize: '13px', color: '#646970', marginTop: 0 } }>
-								{ __( 'All abilities are private by default (meta.mcp.public = false). Opt in only the schemas or targets you want external AI agents to call through the MCP Adapter.', 'alkamy-custom-types' ) }
+							<h2 className="alkamy-ct-section-title">{ __( 'AI & Abilities API Access', 'alkamy-custom-types' ) }</h2>
+							<p className="alkamy-ct-muted" style={ { marginTop: 0, marginBottom: '12px', fontSize: '13px' } }>
+								{ __( 'All tools are private by default. Enable only the post types and custom tables you want AI assistants to access via the WordPress Abilities API and MCP.', 'alkamy-custom-types' ) }
 							</p>
 							<ToggleControl
-								label={ __( 'Expose read-only schema blueprint tools to MCP', 'alkamy-custom-types' ) }
+								__nextHasNoMarginBottom
+								label={ __( 'Allow read-only access to site structure (blueprint tools)', 'alkamy-custom-types' ) }
 								checked={ settings.mcp_public_schema }
 								onChange={ ( v ) => setSettings( { ...settings, mcp_public_schema: v } ) }
 							/>
 
 							{ postTypes.length > 0 && (
-								<div style={ { marginTop: '12px' } }>
-									<strong style={ { fontSize: '12px', display: 'block', marginBottom: '6px' } }>
-										{ __( 'MCP-Enabled Post Types', 'alkamy-custom-types' ) }
-									</strong>
-									{ postTypes.map( ( pt ) => (
-										<CheckboxControl
-											key={ pt.slug }
-											label={ `${ pt.plural_label } (${ pt.slug })` }
-											checked={ settings.mcp_public_post_types.includes( pt.slug ) }
-											onChange={ ( v ) => toggleSlug( 'mcp_public_post_types', pt.slug, v ) }
-										/>
-									) ) }
-								</div>
+								<fieldset className="alkamy-ct-fieldset" style={ { marginTop: '14px' } }>
+									<legend>{ __( 'Post Types Accessible to AI Tools', 'alkamy-custom-types' ) }</legend>
+									<div className="alkamy-ct-checkbox-grid">
+										{ postTypes.map( ( pt ) => (
+											<CheckboxControl
+												key={ pt.slug }
+												__nextHasNoMarginBottom
+												label={ `${ pt.plural_label } (${ pt.slug })` }
+												checked={ settings.mcp_public_post_types.includes( pt.slug ) }
+												onChange={ ( v ) => toggleSlug( 'mcp_public_post_types', pt.slug, v ) }
+											/>
+										) ) }
+									</div>
+								</fieldset>
 							) }
 
 							{ tables.length > 0 && (
-								<div style={ { marginTop: '12px' } }>
-									<strong style={ { fontSize: '12px', display: 'block', marginBottom: '6px' } }>
-										{ __( 'MCP-Enabled HPOS Custom Tables', 'alkamy-custom-types' ) }
-									</strong>
-									{ tables.map( ( t ) => (
-										<CheckboxControl
-											key={ t.slug }
-											label={ `${ t.plural_label } (${ t.table_name })` }
-											checked={ settings.mcp_public_tables.includes( t.slug ) }
-											onChange={ ( v ) => toggleSlug( 'mcp_public_tables', t.slug, v ) }
-										/>
-									) ) }
-								</div>
+								<fieldset className="alkamy-ct-fieldset" style={ { marginTop: '14px' } }>
+									<legend>{ __( 'Custom Tables Accessible to AI Tools', 'alkamy-custom-types' ) }</legend>
+									<div className="alkamy-ct-checkbox-grid">
+										{ tables.map( ( t ) => (
+											<CheckboxControl
+												key={ t.slug }
+												__nextHasNoMarginBottom
+												label={ `${ t.plural_label } (${ t.table_name })` }
+												checked={ settings.mcp_public_tables.includes( t.slug ) }
+												onChange={ ( v ) => toggleSlug( 'mcp_public_tables', t.slug, v ) }
+											/>
+										) ) }
+									</div>
+								</fieldset>
 							) }
 
 							<hr className="alkamy-ct-section-divider" />
-							<h2 className="alkamy-ct-section-title">{ __( 'Import & Export (ACF / SCF JSON & Alkamy Blueprints)', 'alkamy-custom-types' ) }</h2>
+							<h2 className="alkamy-ct-section-title">{ __( 'Import & Export', 'alkamy-custom-types' ) }</h2>
 							<TextareaControl
-								label={ __( 'Paste ACF/SCF Export JSON or Alkamy Blueprint JSON', 'alkamy-custom-types' ) }
+								__nextHasNoMarginBottom
+								label={ __( 'JSON to import', 'alkamy-custom-types' ) }
+								help={ __( 'Paste an ACF, SCF, or Alkamy Custom Types JSON export.', 'alkamy-custom-types' ) }
 								rows={ 6 }
 								value={ importJson }
 								onChange={ setImportJson }
 							/>
-							<div style={ { display: 'flex', gap: '8px', flexWrap: 'wrap' } }>
-								<Button variant="secondary" size="compact" isBusy={ importing } onClick={ () => handleImport( 'acf' ) }>
-									{ __( 'Import ACF / SCF JSON', 'alkamy-custom-types' ) }
+							<div style={ { display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '12px' } }>
+								<Button variant="secondary" size="compact" isBusy={ importing } disabled={ ! importJson.trim() } onClick={ () => handleImport( 'acf' ) }>
+									{ __( 'Import ACF or SCF JSON', 'alkamy-custom-types' ) }
 								</Button>
-								<Button variant="secondary" size="compact" isBusy={ importing } onClick={ () => handleImport( 'blueprint' ) }>
-									{ __( 'Import Alkamy Blueprint', 'alkamy-custom-types' ) }
+								<Button variant="secondary" size="compact" isBusy={ importing } disabled={ ! importJson.trim() } onClick={ () => handleImport( 'blueprint' ) }>
+									{ __( 'Import blueprint', 'alkamy-custom-types' ) }
 								</Button>
 								<Button variant="secondary" size="compact" onClick={ handleExport }>
-									{ __( 'Download Full Blueprint JSON', 'alkamy-custom-types' ) }
+									{ __( 'Export blueprint', 'alkamy-custom-types' ) }
 								</Button>
 							</div>
 
 							<hr className="alkamy-ct-section-divider" />
-							<h2 className="alkamy-ct-section-title">{ __( 'Uninstall Behaviour', 'alkamy-custom-types' ) }</h2>
+							<h2 className="alkamy-ct-section-title">{ __( 'Uninstall Data', 'alkamy-custom-types' ) }</h2>
 							<ToggleControl
-								label={ __( 'Delete all Alkamy Custom Types tables and options on plugin uninstall', 'alkamy-custom-types' ) }
+								__nextHasNoMarginBottom
+								label={ __( 'Remove all plugin data when uninstalled', 'alkamy-custom-types' ) }
+								help={ __( 'Permanently deletes custom tables, fields, forms, and settings when the plugin is deleted.', 'alkamy-custom-types' ) }
 								checked={ settings.delete_data_on_uninstall }
 								onChange={ ( v ) => setSettings( { ...settings, delete_data_on_uninstall: v } ) }
 							/>
