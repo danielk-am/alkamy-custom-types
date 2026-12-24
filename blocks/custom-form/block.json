@@ -1,0 +1,22 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "alkamy/custom-form",
+	"version": "1.0.0",
+	"title": "Alkamy Custom Form",
+	"category": "widgets",
+	"icon": "feedback",
+	"description": "Embed a frontend form powered by Alkamy Custom Types.",
+	"attributes": {
+		"slug": {
+			"type": "string",
+			"default": ""
+		}
+	},
+	"supports": {
+		"html": false,
+		"align": [ "wide", "full" ]
+	},
+	"textdomain": "alkamy-custom-types",
+	"editorScript": "file:../../build/blocks/custom-form/index.js"
+}

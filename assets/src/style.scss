@@ -1,0 +1,304 @@
+/* Full-bleed wp-admin integration scoped strictly to Alkamy Custom Types screens. */
+body.alkamy-custom-types-screen #wpcontent {
+	padding-left: 0;
+}
+
+body.alkamy-custom-types-screen #wpbody-content {
+	padding-bottom: 52px;
+}
+
+.alkamy-custom-types-root {
+	margin: 0;
+	min-height: calc(100vh - 32px);
+	display: flex;
+	flex-direction: column;
+	background: var(--wpds-color-background-surface-neutral-weak, #ffffff);
+	color: var(--wpds-color-foreground-content-neutral, #1e1e1e);
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+}
+
+.alkamy-custom-types-root h1 {
+	padding: 0;
+	margin: 0;
+}
+
+.alkamy-custom-types-root li {
+	margin-bottom: 0;
+}
+
+/* Neutralize wp-admin forms.css checkbox ::before bleed on WPDS ToggleControl. */
+.alkamy-custom-types-root .components-form-toggle__input::before,
+.alkamy-ct-modal .components-form-toggle__input::before {
+	content: none !important;
+	display: none !important;
+}
+
+.alkamy-ct-shell {
+	flex: 1 1 auto;
+	display: flex;
+	flex-direction: column;
+	min-height: calc(100vh - 84px);
+}
+
+.alkamy-ct-shell > .admin-ui-page {
+	flex: 1 1 auto;
+}
+
+.alkamy-ct-header-actions {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.alkamy-ct-content {
+	padding: var(--wpds-dimension-padding-lg, 16px) var(--wpds-dimension-padding-2xl, 24px) var(--wpds-dimension-padding-2xl, 24px);
+}
+
+.alkamy-ct-notice-wrap {
+	padding: 12px var(--wpds-dimension-padding-2xl, 24px) 0;
+}
+
+.alkamy-ct-section-title {
+	font-size: 13px;
+	font-weight: 600;
+	margin: 0 0 12px;
+	color: var(--wpds-color-foreground-content-neutral, #1e1e1e);
+}
+
+.alkamy-ct-section-divider {
+	border: 0;
+	border-top: 1px solid var(--wpds-color-stroke-surface-neutral-weak, #e0e0e0);
+	margin: 24px 0;
+}
+
+/* Overview stat cards */
+.alkamy-ct-stats-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+	gap: 12px;
+	margin-bottom: 24px;
+}
+
+.alkamy-ct-stat-card {
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	gap: 6px;
+	padding: 16px;
+	border: 1px solid var(--wpds-color-stroke-surface-neutral-weak, #e0e0e0);
+	border-radius: 6px;
+	background: var(--wpds-color-background-surface-neutral, #ffffff);
+	text-decoration: none;
+	color: inherit;
+	transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.alkamy-ct-stat-card:hover {
+	border-color: var(--wpds-color-stroke-interactive-brand, #3858e9);
+	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+	color: inherit;
+}
+
+.alkamy-ct-stat-card__label {
+	font-size: 12px;
+	font-weight: 500;
+	color: var(--wpds-color-foreground-content-neutral-weak, #757575);
+}
+
+.alkamy-ct-stat-card__value {
+	font-size: 26px;
+	font-weight: 600;
+	line-height: 1.2;
+	color: var(--wpds-color-foreground-content-neutral, #1e1e1e);
+}
+
+/* Blueprint starter cards */
+.alkamy-ct-blueprint-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+	gap: 16px;
+}
+
+.alkamy-ct-blueprint-card {
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 16px;
+	border: 1px solid var(--wpds-color-stroke-surface-neutral-weak, #e0e0e0);
+	border-radius: 6px;
+	background: var(--wpds-color-background-surface-neutral, #ffffff);
+}
+
+.alkamy-ct-blueprint-card h3 {
+	margin: 0 0 6px;
+	font-size: 14px;
+	font-weight: 600;
+}
+
+.alkamy-ct-blueprint-card p {
+	margin: 0 0 10px;
+	font-size: 13px;
+	color: var(--wpds-color-foreground-content-neutral-weak, #646970);
+}
+
+.alkamy-ct-pill-list {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.alkamy-ct-pill {
+	display: inline-flex;
+	align-items: center;
+	padding: 2px 8px;
+	border-radius: 999px;
+	font-size: 11px;
+	font-weight: 500;
+	background: var(--wpds-color-background-surface-neutral-strong, #f0f0f0);
+	color: var(--wpds-color-foreground-content-neutral, #1e1e1e);
+}
+
+/* Status badges */
+.alkamy-ct-badge {
+	display: inline-flex;
+	align-items: center;
+	padding: 2px 8px;
+	border-radius: 4px;
+	font-size: 11px;
+	font-weight: 600;
+	text-transform: capitalize;
+}
+
+.alkamy-ct-badge--success {
+	background: #e7f6ec;
+	color: #116329;
+}
+
+.alkamy-ct-badge--warning {
+	background: #fef3c7;
+	color: #92400e;
+}
+
+.alkamy-ct-badge--neutral {
+	background: #f0f0f1;
+	color: #50575e;
+}
+
+/* Modal layouts */
+.alkamy-ct-modal .components-modal__content {
+	padding-top: 16px;
+}
+
+.alkamy-ct-form-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 14px;
+}
+
+.alkamy-ct-form-grid--full {
+	grid-column: 1 / -1;
+}
+
+.alkamy-ct-builder-row {
+	display: grid;
+	grid-template-columns: 1.2fr 1.2fr 1.1fr auto;
+	gap: 10px;
+	align-items: end;
+	padding: 12px;
+	border: 1px solid var(--wpds-color-stroke-surface-neutral-weak, #e0e0e0);
+	border-radius: 6px;
+	background: var(--wpds-color-background-surface-neutral, #fcfcfc);
+	margin-bottom: 10px;
+}
+
+.alkamy-ct-builder-subrow {
+	grid-column: 1 / -1;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 14px;
+	align-items: center;
+	padding-top: 8px;
+	border-top: 1px solid #eeeeee;
+}
+
+.alkamy-ct-modal-footer {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+	margin-top: 20px;
+	padding-top: 14px;
+	border-top: 1px solid var(--wpds-color-stroke-surface-neutral-weak, #e0e0e0);
+}
+
+.alkamy-ct-tabs-bar {
+	display: flex;
+	gap: 16px;
+	padding: 0 var(--wpds-dimension-padding-2xl, 24px);
+	border-bottom: 1px solid var(--wpds-color-stroke-surface-neutral-weak, #e0e0e0);
+	background: var(--wpds-color-background-surface-neutral, #ffffff);
+}
+
+.alkamy-ct-tab-btn {
+	appearance: none;
+	border: 0;
+	border-bottom: 2px solid transparent;
+	background: transparent;
+	padding: 10px 4px;
+	font-size: 13px;
+	font-weight: 500;
+	color: #50575e;
+	cursor: pointer;
+}
+
+.alkamy-ct-tab-btn.is-active {
+	border-bottom-color: var(--wpds-color-stroke-interactive-brand, #3858e9);
+	color: #1e1e1e;
+	font-weight: 600;
+}
+
+.alkamy-ct-code {
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	font-size: 12px;
+	background: #f6f7f7;
+	padding: 2px 6px;
+	border-radius: 4px;
+}
+
+/* Quiet Alkamy branded footer pinned above #wpfooter */
+.alkamy-ct-footer {
+	margin-top: auto;
+	padding: 12px var(--wpds-dimension-padding-2xl, 24px);
+	border-top: 1px solid var(--wpds-color-stroke-surface-neutral-weak, #e0e0e0);
+	background: var(--wpds-color-background-surface-neutral, #fcfcfc);
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	font-size: 12px;
+	color: var(--wpds-color-foreground-content-neutral-weak, #757575);
+}
+
+.alkamy-ct-footer__brand {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.alkamy-ct-footer__logo {
+	display: block;
+}
+
+.alkamy-ct-footer__divider {
+	width: 1px;
+	height: 12px;
+	background: var(--wpds-color-stroke-surface-neutral-weak, #dcdcde);
+}
+
+.alkamy-ct-footer__plugin {
+	font-weight: 500;
+	color: var(--wpds-color-foreground-content-neutral, #1e1e1e);
+}
+
+.alkamy-ct-footer__version {
+	font-variant-numeric: tabular-nums;
+}

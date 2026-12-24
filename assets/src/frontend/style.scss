@@ -1,0 +1,74 @@
+.alkamy-frontend-form {
+	--alkamy-form-border: #d4d4d8;
+	--alkamy-form-bg: #ffffff;
+	--alkamy-form-text: #18181b;
+	--alkamy-form-accent: #18181b;
+	display: grid;
+	gap: 16px;
+	max-width: 600px;
+	color: var(--alkamy-form-text);
+}
+
+.alkamy-frontend-form__hp {
+	position: absolute;
+	left: -9999px;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+}
+
+.alkamy-frontend-form__field {
+	display: grid;
+	gap: 6px;
+}
+
+.alkamy-frontend-form__field label {
+	font-size: 0.875rem;
+	font-weight: 600;
+}
+
+.alkamy-frontend-form__field input[type="text"],
+.alkamy-frontend-form__field input[type="email"],
+.alkamy-frontend-form__field input[type="url"],
+.alkamy-frontend-form__field input[type="number"],
+.alkamy-frontend-form__field input[type="date"],
+.alkamy-frontend-form__field input[type="time"],
+.alkamy-frontend-form__field select,
+.alkamy-frontend-form__field textarea {
+	width: 100%;
+	padding: 0.625rem 0.75rem;
+	border: 1px solid var(--alkamy-form-border);
+	border-radius: 6px;
+	background: var(--alkamy-form-bg);
+	color: var(--alkamy-form-text);
+	font: inherit;
+	box-sizing: border-box;
+}
+
+.alkamy-frontend-form__submit {
+	justify-self: start;
+	padding: 0.625rem 1.25rem;
+	border: 0;
+	border-radius: 6px;
+	background: var(--alkamy-form-accent);
+	color: #ffffff;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.alkamy-frontend-form__submit:disabled {
+	opacity: 0.6;
+	cursor: wait;
+}
+
+.alkamy-frontend-form__status {
+	font-size: 0.875rem;
+}
+
+.alkamy-frontend-form__status.is-success {
+	color: #116329;
+}
+
+.alkamy-frontend-form__status.is-error {
+	color: #b91c1c;
+}
