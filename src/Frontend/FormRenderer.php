@@ -136,8 +136,9 @@ final class FormRenderer {
 				<label>Leave empty <input type="text" name="_alkamy_hp" tabindex="-1" autocomplete="off" /></label>
 			</div>
 
+			<div class="alkamy-frontend-form__grid">
 			<?php if ( 'create_post' === ( $form['action_type'] ?? '' ) ) : ?>
-				<div class="alkamy-frontend-form__field">
+				<div class="alkamy-frontend-form__field alkamy-frontend-form__field--full">
 					<label for="alkamy-f-<?php echo esc_attr( $slug ); ?>-post_title"><?php esc_html_e( 'Title', 'alkamy-custom-types' ); ?> <span aria-hidden="true">*</span></label>
 					<input id="alkamy-f-<?php echo esc_attr( $slug ); ?>-post_title" name="post_title" type="text" required />
 				</div>
@@ -145,13 +146,16 @@ final class FormRenderer {
 
 			<?php foreach ( $fields as $field ) : ?>
 				<?php
-				$fname = (string) ( $field['name'] ?? '' );
-				$label = (string) ( $field['label'] ?? $fname );
-				$ftype = (string) ( $field['type'] ?? 'text' );
-				$req   = ! empty( $field['required'] );
-				$fid   = 'alkamy-f-' . sanitize_html_class( $slug . '-' . $fname );
+				$fname       = (string) ( $field['name'] ?? '' );
+				$label       = (string) ( $field['label'] ?? $fname );
+				$ftype       = (string) ( $field['type'] ?? 'text' );
+				$req         = ! empty( $field['required'] );
+				$placeholder = (string) ( $field['placeholder'] ?? '' );
+				$help        = (string) ( $field['instructions'] ?? '' );
+				$width_cls   = 'half' === ( $field['width'] ?? '' ) ? 'alkamy-frontend-form__field--half' : 'alkamy-frontend-form__field--full';
+				$fid         = 'alkamy-f-' . sanitize_html_class( $slug . '-' . $fname );
 				?>
-				<div class="alkamy-frontend-form__field">
+				<div class="alkamy-frontend-form__field <?php echo esc_attr( $width_cls ); ?>">
 					<label for="<?php echo esc_attr( $fid ); ?>">
 						<?php echo esc_html( $label ); ?>
 						<?php if ( $req ) : ?>
@@ -159,10 +163,10 @@ final class FormRenderer {
 						<?php endif; ?>
 					</label>
 					<?php if ( in_array( $ftype, array( 'textarea', 'wysiwyg', 'code' ), true ) ) : ?>
-						<textarea id="<?php echo esc_attr( $fid ); ?>" name="fields[<?php echo esc_attr( $fname ); ?>]" rows="4" <?php echo $req ? 'required' : ''; ?>></textarea>
+						<textarea id="<?php echo esc_attr( $fid ); ?>" name="fields[<?php echo esc_attr( $fname ); ?>]" rows="4" placeholder="<?php echo esc_attr( $placeholder ); ?>" <?php echo $req ? 'required' : ''; ?>></textarea>
 					<?php elseif ( 'select' === $ftype || 'radio' === $ftype ) : ?>
 						<select id="<?php echo esc_attr( $fid ); ?>" name="fields[<?php echo esc_attr( $fname ); ?>]" <?php echo $req ? 'required' : ''; ?>>
-							<option value=""><?php esc_html_e( 'Select an option…', 'alkamy-custom-types' ); ?></option>
+							<option value=""><?php echo esc_html( '' !== $placeholder ? $placeholder : __( 'Select an option…', 'alkamy-custom-types' ) ); ?></option>
 							<?php foreach ( (array) ( $field['choices'] ?? array() ) as $ck => $cv ) : ?>
 								<option value="<?php echo esc_attr( (string) $ck ); ?>"><?php echo esc_html( (string) $cv ); ?></option>
 							<?php endforeach; ?>
@@ -181,10 +185,14 @@ final class FormRenderer {
 							default  => 'text',
 						};
 	?>
-						<input id="<?php echo esc_attr( $fid ); ?>" name="fields[<?php echo esc_attr( $fname ); ?>]" type="<?php echo esc_attr( $html_type ); ?>" <?php echo $req ? 'required' : ''; ?> />
+						<input id="<?php echo esc_attr( $fid ); ?>" name="fields[<?php echo esc_attr( $fname ); ?>]" type="<?php echo esc_attr( $html_type ); ?>" placeholder="<?php echo esc_attr( $placeholder ); ?>" <?php echo $req ? 'required' : ''; ?> />
+					<?php endif; ?>
+					<?php if ( '' !== $help ) : ?>
+						<small class="alkamy-frontend-form__help"><?php echo esc_html( $help ); ?></small>
 					<?php endif; ?>
 				</div>
 			<?php endforeach; ?>
+			</div>
 
 			<div class="alkamy-frontend-form__status" role="status" aria-live="polite"></div>
 

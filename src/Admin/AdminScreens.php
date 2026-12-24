@@ -138,6 +138,19 @@ final class AdminScreens {
 			$this->screen_hooks[ $records_hook ] = array( 'screen' => 'records' );
 		}
 
+		// Hidden server-routed 2-column Visual Form Editor (`?page=alkamy-custom-types-form-editor&id=...`).
+		$form_editor_hook = add_submenu_page(
+			'',
+			__( 'Form Editor', 'alkamy-custom-types' ),
+			__( 'Form Editor', 'alkamy-custom-types' ),
+			Capabilities::EDIT,
+			'alkamy-custom-types-form-editor',
+			array( $this, 'render_root' )
+		);
+		if ( is_string( $form_editor_hook ) ) {
+			$this->screen_hooks[ $form_editor_hook ] = array( 'screen' => 'form_editor' );
+		}
+
 		// Add a "DataView" companion submenu under every Alkamy-managed CPT.
 		foreach ( $this->repository->all( 'post_types', true ) as $cpt ) {
 			$slug = sanitize_key( (string) ( $cpt['slug'] ?? '' ) );
@@ -246,6 +259,11 @@ final class AdminScreens {
 			$screen_cfg['targetSlug'] = isset( $_GET['target'] ) ? sanitize_key( wp_unslash( $_GET['target'] ) ) : '';
 		}
 
+		if ( 'form_editor' === $screen_cfg['screen'] ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$screen_cfg['formId'] = isset( $_GET['id'] ) ? absint( wp_unslash( $_GET['id'] ) ) : 0;
+		}
+
 		$asset_file = ALKAMY_CUSTOM_TYPES_DIR . 'build/index.asset.php';
 		$asset      = file_exists( $asset_file ) ? require $asset_file : array(
 			'dependencies' => array( 'wp-element', 'wp-components', 'wp-api-fetch', 'wp-i18n' ),
@@ -301,6 +319,7 @@ final class AdminScreens {
 					'views'        => admin_url( 'admin.php?page=alkamy-custom-types-views' ),
 					'optionsPages' => admin_url( 'admin.php?page=alkamy-custom-types-options-pages' ),
 					'forms'        => admin_url( 'admin.php?page=alkamy-custom-types-forms' ),
+					'formEditor'   => admin_url( 'admin.php?page=alkamy-custom-types-form-editor' ),
 					'settings'     => admin_url( 'admin.php?page=alkamy-custom-types-settings' ),
 				),
 				'canManage'  => current_user_can( Capabilities::MANAGE ) || current_user_can( 'manage_options' ),

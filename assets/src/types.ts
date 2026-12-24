@@ -8,6 +8,7 @@ export type ScreenId =
 	| 'options_pages'
 	| 'options_editor'
 	| 'forms'
+	| 'form_editor'
 	| 'records'
 	| 'settings';
 
@@ -16,6 +17,7 @@ export interface BootConfig {
 	targetKind?: 'post_type' | 'custom_table';
 	targetSlug?: string;
 	optionsSlug?: string;
+	formId?: number;
 	version: string;
 	restRoot: string;
 	nonce: string;
@@ -30,6 +32,7 @@ export interface BootConfig {
 		views: string;
 		optionsPages: string;
 		forms: string;
+		formEditor: string;
 		settings: string;
 	};
 	canManage: boolean;
@@ -169,6 +172,15 @@ export interface OptionsPageItem {
 	updated_gmt: string;
 }
 
+export interface FormFieldOverride {
+	hidden?: boolean;
+	label?: string;
+	placeholder?: string;
+	instructions?: string;
+	required?: boolean;
+	width?: 'full' | 'half';
+}
+
 export interface FormItem {
 	id: number;
 	slug: string;
@@ -194,6 +206,9 @@ export interface FormItem {
 		success_message?: string;
 		redirect_url?: string;
 		default_post_status?: string;
+		custom_fields?: FieldDefinition[];
+		field_order?: string[];
+		field_overrides?: Record<string, FormFieldOverride>;
 	};
 	submission_count: number;
 	updated_gmt: string;

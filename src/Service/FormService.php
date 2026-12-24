@@ -67,10 +67,15 @@ final class FormService {
 	/**
 	 * Resolve the ordered list of fields rendered and accepted by a form.
 	 *
-	 * @param array<string, mixed> $form Form row.
+	 * Combines linked Field Groups, Custom Table columns (when action_type is custom_table),
+	 * and inline form fields (`settings.custom_fields`), then applies `settings.field_overrides`
+	 * (hidden, label, placeholder, required, width) and `settings.field_order`.
+	 *
+	 * @param array<string, mixed> $form           Form row.
+	 * @param bool                 $include_hidden Whether to retain hidden fields (for editor display).
 	 * @return array<int, array<string, mixed>>
 	 */
-	public function resolve_form_fields( array $form ): array {
+	public function resolve_form_fields( array $form, bool $include_hidden = false ): array {
 		$fields = array();
 		$seen   = array();
 
@@ -88,18 +93,24 @@ final class FormService {
 				}
 				$name = (string) ( $field['name'] ?? '' );
 				if ( '' !== $name && ! isset( $seen[ $name ] ) ) {
-					$seen[ $name ] = true;
-					$fields[]      = $field;
+					$seen[ $name ]   = true;
+					$field['source'] = 'field_group:' . (string) $group['slug'];
+					$fields[]        = $field;
 				}
 			}
 		}
 
-		// If action is custom_table and no explicit field group was linked, derive fields from the custom table columns.
-		if ( empty( $fields ) && 'custom_table' === ( $form['action_type'] ?? '' ) && ! empty( $form['target_slug'] ) ) {
+		// When action is custom_table, include its typed columns so users can toggle/reorder/override them directly.
+		if ( 'custom_table' === ( $form['action_type'] ?? '' ) && ! empty( $form['target_slug'] ) ) {
 			$table = $this->repository->find_by_slug( 'tables', (string) $form['target_slug'] );
 			if ( null !== $table && ! empty( $table['columns'] ) && is_array( $table['columns'] ) ) {
 				foreach ( $this->table_manager->normalize_columns( $table['columns'] ) as $col ) {
-					$ftype = match ( $col['type'] ) {
+					$cname = (string) $col['name'];
+					if ( isset( $seen[ $cname ] ) ) {
+						continue;
+					}
+					$seen[ $cname ] = true;
+					$ftype          = match ( $col['type'] ) {
 						'text'     => 'textarea',
 						'integer', 'decimal' => 'number',
 						'boolean'  => 'toggle',
@@ -113,17 +124,73 @@ final class FormService {
 						$choices[ (string) $c ] = (string) $c;
 					}
 					$fields[] = array(
-						'name'     => (string) $col['name'],
+						'name'     => $cname,
 						'label'    => (string) $col['label'],
 						'type'     => $ftype,
 						'required' => ! empty( $col['required'] ),
 						'choices'  => $choices,
+						'source'   => 'custom_table:' . (string) $table['slug'],
 					);
 				}
 			}
 		}
 
-		return $fields;
+		$settings = is_array( $form['settings'] ?? null ) ? $form['settings'] : array();
+
+		// Append inline standalone form fields defined in the Visual Form Editor.
+		if ( ! empty( $settings['custom_fields'] ) && is_array( $settings['custom_fields'] ) ) {
+			foreach ( $this->sanitizer->normalize_field_definitions( $settings['custom_fields'] ) as $inline ) {
+				$iname = (string) $inline['name'];
+				if ( '' !== $iname && ! isset( $seen[ $iname ] ) && FieldSanitizer::is_exposable( $inline ) ) {
+					$seen[ $iname ]   = true;
+					$inline['source'] = 'inline';
+					$fields[]         = $inline;
+				}
+			}
+		}
+
+		// Apply per-field presentation & requirement overrides (width, label, placeholder, required, hidden).
+		$overrides = is_array( $settings['field_overrides'] ?? null ) ? $settings['field_overrides'] : array();
+		$resolved  = array();
+		foreach ( $fields as $field ) {
+			$name = (string) ( $field['name'] ?? '' );
+			$ov   = is_array( $overrides[ $name ] ?? null ) ? $overrides[ $name ] : array();
+			if ( ! $include_hidden && ! empty( $ov['hidden'] ) ) {
+				continue;
+			}
+			if ( isset( $ov['label'] ) && '' !== trim( (string) $ov['label'] ) ) {
+				$field['label'] = sanitize_text_field( (string) $ov['label'] );
+			}
+			if ( isset( $ov['placeholder'] ) ) {
+				$field['placeholder'] = sanitize_text_field( (string) $ov['placeholder'] );
+			}
+			if ( isset( $ov['instructions'] ) ) {
+				$field['instructions'] = sanitize_text_field( (string) $ov['instructions'] );
+			}
+			if ( array_key_exists( 'required', $ov ) ) {
+				$field['required'] = (bool) $ov['required'];
+			}
+			$width           = ( 'half' === ( $ov['width'] ?? '' ) ) ? 'half' : 'full';
+			$field['width']  = $width;
+			$field['hidden'] = ! empty( $ov['hidden'] );
+			$resolved[]      = $field;
+		}
+
+		// Apply saved display order when configured.
+		$order = is_array( $settings['field_order'] ?? null ) ? array_values( array_map( 'sanitize_key', $settings['field_order'] ) ) : array();
+		if ( ! empty( $order ) ) {
+			$positions = array_flip( $order );
+			usort(
+				$resolved,
+				static function ( array $a, array $b ) use ( $positions ): int {
+					$pa = $positions[ (string) $a['name'] ] ?? 9999;
+					$pb = $positions[ (string) $b['name'] ] ?? 9999;
+					return $pa <=> $pb;
+				}
+			);
+		}
+
+		return $resolved;
 	}
 
 	/**

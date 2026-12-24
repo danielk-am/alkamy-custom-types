@@ -5,8 +5,36 @@
 	--alkamy-form-accent: #18181b;
 	display: grid;
 	gap: 16px;
-	max-width: 600px;
+	max-width: 680px;
 	color: var(--alkamy-form-text);
+}
+
+.alkamy-frontend-form__grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 14px 16px;
+}
+
+.alkamy-frontend-form__field--full {
+	grid-column: 1 / -1;
+}
+
+.alkamy-frontend-form__field--half {
+	grid-column: span 1;
+}
+
+@media (max-width: 600px) {
+	.alkamy-frontend-form__grid {
+		grid-template-columns: 1fr;
+	}
+	.alkamy-frontend-form__field--half {
+		grid-column: 1 / -1;
+	}
+}
+
+.alkamy-frontend-form__help {
+	font-size: 0.78rem;
+	color: #52525b;
 }
 
 .alkamy-frontend-form__hp {

@@ -4,7 +4,7 @@ Tags: custom-post-types, custom-fields, dataviews, custom-tables, design-system
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 1.0.0
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -32,6 +32,10 @@ Alkamy Custom Types replaces fragmented custom post type, custom field, admin co
 3. Open **Custom Types** in `wp-admin` to install a starter blueprint, import ACF/SCF JSON, or design your own post types, fields, custom tables, DataViews, and frontend forms.
 
 == Changelog ==
+
+= 1.1.0 =
+* Added dedicated server-routed 2-column WPDS Visual Form Editor with real Field Group and Post Type / Custom Table pickers, inline field composer (add, reorder, half/full width, required/visibility/placeholder overrides), and sticky Live Frontend Preview.
+* Updated `[alkamy_form]` and `alkamy/custom-form` frontend rendering to support responsive 2-column half/full-width grids, custom placeholders, and inline help text.
 
 = 1.0.0 =
 * Initial release: Custom Post Types, Taxonomies, Field Groups, Options Pages, HPOS Custom Database Tables, Custom DataViews & Column Presets, Bidirectional Relationships, Block Bindings (`alkamy/field`), Frontend Forms (`alkamy/custom-form` block & shortcode), ACF/SCF JSON importer, REST API (`alkamy-custom-types/v1`), and safe-by-default WordPress Abilities API / MCP tools.
