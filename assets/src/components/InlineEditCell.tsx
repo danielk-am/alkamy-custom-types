@@ -1,7 +1,7 @@
 import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { Button, CheckboxControl, Popover } from '@wordpress/components';
-import { check, closeSmall, pencil } from '@wordpress/icons';
+import { pencil } from '@wordpress/icons';
 import type { ReactNode } from 'react';
 
 export interface InlineEditOption {
@@ -60,36 +60,57 @@ export function InlineEditCell( {
 		);
 	}
 
-	if ( kind === 'taxonomy' ) {
-		const selectedIds = Array.isArray( value ) ? value.map( Number ) : [];
-		const draftIds = Array.isArray( draft ) ? draft.map( Number ) : [];
-		return (
-			<div className="alkamy-ct-inline-tax-wrap">
-				<button
-					type="button"
-					ref={ setAnchorEl }
-					className="alkamy-ct-inline-cell"
-					aria-label={ `${ __( 'Edit', 'alkamy-custom-types' ) } ${ label }` }
-					onClick={ () => {
-						setDraft( selectedIds );
-						setEditing( true );
+	const openEditor = () => {
+		if ( kind === 'taxonomy' ) {
+			setDraft( Array.isArray( value ) ? value.map( Number ) : [] );
+		} else {
+			setDraft( value ?? '' );
+		}
+		setEditing( true );
+	};
+
+	const draftIds = Array.isArray( draft ) ? draft.map( Number ) : [];
+
+	const commitScalar = () => {
+		const nextVal = kind === 'number' && draft !== '' ? Number( draft ) : draft;
+		void commit( nextVal );
+	};
+
+	return (
+		<div className="alkamy-ct-inline-cell-wrap">
+			<button
+				type="button"
+				ref={ setAnchorEl }
+				className={ `alkamy-ct-inline-cell ${ editing ? 'is-editing' : '' }` }
+				aria-expanded={ editing }
+				aria-haspopup="dialog"
+				aria-label={ `${ __( 'Edit', 'alkamy-custom-types' ) } ${ label }` }
+				onClick={ openEditor }
+			>
+				<span className="alkamy-ct-inline-cell__value">{ display }</span>
+				<span className="alkamy-ct-inline-cell__icon" aria-hidden="true">✎</span>
+			</button>
+
+			{ editing && anchorEl && (
+				<Popover
+					anchor={ anchorEl }
+					placement="bottom-start"
+					offset={ 6 }
+					focusOnMount="firstElement"
+					onClose={ () => {
+						if ( ! saving ) {
+							setEditing( false );
+						}
 					} }
+					className="alkamy-ct-inline-popover"
 				>
-					<span>{ display }</span>
-					<span className="alkamy-ct-inline-cell__icon" aria-hidden="true">✎</span>
-				</button>
-				{ editing && anchorEl && (
-					<Popover
-						anchor={ anchorEl }
-						placement="bottom-start"
-						onClose={ () => setEditing( false ) }
-						className="alkamy-ct-inline-popover"
-					>
-						<div className="alkamy-ct-inline-popover__body">
-							<strong style={ { fontSize: '12px', display: 'block', marginBottom: '8px' } }>
-								{ label }
-							</strong>
-							{ ( options ?? [] ).length === 0 ? (
+					<div className="alkamy-ct-inline-popover__body">
+						<span className="alkamy-ct-inline-popover__label">
+							{ label }
+						</span>
+
+						{ kind === 'taxonomy' ? (
+							( options ?? [] ).length === 0 ? (
 								<p className="alkamy-ct-muted" style={ { margin: '0 0 8px' } }>
 									{ __( 'No terms available.', 'alkamy-custom-types' ) }
 								</p>
@@ -115,109 +136,85 @@ export function InlineEditCell( {
 										);
 									} ) }
 								</div>
-							) }
-							<div className="alkamy-ct-inline-popover__actions">
-								<Button variant="tertiary" size="small" disabled={ saving } onClick={ () => setEditing( false ) }>
-									{ __( 'Cancel', 'alkamy-custom-types' ) }
-								</Button>
-								<Button variant="primary" size="small" isBusy={ saving } onClick={ () => commit( draftIds ) }>
+							)
+						) : kind === 'select' ? (
+							<select
+								className="alkamy-ct-inline-input alkamy-ct-inline-input--popover"
+								aria-label={ label }
+								value={ String( draft ?? '' ) }
+								disabled={ saving }
+								onChange={ ( e ) => {
+									setDraft( e.target.value );
+									void commit( e.target.value );
+								} }
+								onKeyDown={ ( e ) => {
+									if ( e.key === 'Escape' ) {
+										setEditing( false );
+									}
+								} }
+							>
+								{ ( options ?? [] ).map( ( opt ) => (
+									<option key={ opt.value } value={ opt.value }>
+										{ opt.label }
+									</option>
+								) ) }
+							</select>
+						) : (
+							<input
+								className="alkamy-ct-inline-input alkamy-ct-inline-input--popover"
+								aria-label={ label }
+								type={
+									kind === 'number'
+										? 'number'
+										: kind === 'date'
+											? 'date'
+											: kind === 'email'
+												? 'email'
+												: kind === 'url'
+													? 'url'
+													: 'text'
+								}
+								value={ String( draft ?? '' ) }
+								disabled={ saving }
+								onChange={ ( e ) => setDraft( e.target.value ) }
+								onKeyDown={ ( e ) => {
+									if ( e.key === 'Enter' ) {
+										e.preventDefault();
+										commitScalar();
+									} else if ( e.key === 'Escape' ) {
+										setEditing( false );
+									}
+								} }
+							/>
+						) }
+
+						<div className="alkamy-ct-inline-popover__actions">
+							<Button
+								variant="tertiary"
+								size="small"
+								disabled={ saving }
+								onClick={ () => setEditing( false ) }
+							>
+								{ __( 'Cancel', 'alkamy-custom-types' ) }
+							</Button>
+							{ kind !== 'select' && (
+								<Button
+									variant="primary"
+									size="small"
+									isBusy={ saving }
+									onClick={ () =>
+										kind === 'taxonomy'
+											? void commit( draftIds )
+											: commitScalar()
+									}
+								>
 									{ __( 'Save', 'alkamy-custom-types' ) }
 								</Button>
-							</div>
+							) }
 						</div>
-					</Popover>
-				) }
-			</div>
-		);
-	}
-
-	if ( ! editing ) {
-		return (
-			<button
-				type="button"
-				className="alkamy-ct-inline-cell"
-				aria-label={ `${ __( 'Edit', 'alkamy-custom-types' ) } ${ label }` }
-				onClick={ () => {
-					setDraft( value ?? '' );
-					setEditing( true );
-				} }
-			>
-				<span className="alkamy-ct-inline-cell__value">{ display }</span>
-				<span className="alkamy-ct-inline-cell__icon" aria-hidden="true">✎</span>
-			</button>
-		);
-	}
-
-	if ( kind === 'select' ) {
-		return (
-			<div className="alkamy-ct-inline-editor">
-				<select
-					className="alkamy-ct-inline-input"
-					aria-label={ label }
-					value={ String( draft ?? '' ) }
-					disabled={ saving }
-					autoFocus
-					onChange={ ( e ) => {
-						setDraft( e.target.value );
-						commit( e.target.value );
-					} }
-					onKeyDown={ ( e ) => {
-						if ( e.key === 'Escape' ) {
-							setEditing( false );
-						}
-					} }
-				>
-					{ ( options ?? [] ).map( ( opt ) => (
-						<option key={ opt.value } value={ opt.value }>
-							{ opt.label }
-						</option>
-					) ) }
-				</select>
-				<Button
-					icon={ closeSmall }
-					size="small"
-					disabled={ saving }
-					label={ __( 'Cancel', 'alkamy-custom-types' ) }
-					onClick={ () => setEditing( false ) }
-				/>
-			</div>
-		);
-	}
-
-	return (
-		<div className="alkamy-ct-inline-editor">
-			<input
-				className="alkamy-ct-inline-input"
-				aria-label={ label }
-				type={ kind === 'number' ? 'number' : kind === 'date' ? 'date' : kind === 'email' ? 'email' : kind === 'url' ? 'url' : 'text' }
-				value={ String( draft ?? '' ) }
-				disabled={ saving }
-				autoFocus
-				onChange={ ( e ) => setDraft( e.target.value ) }
-				onKeyDown={ ( e ) => {
-					if ( e.key === 'Enter' ) {
-						e.preventDefault();
-						commit( kind === 'number' && draft !== '' ? Number( draft ) : draft );
-					} else if ( e.key === 'Escape' ) {
-						setEditing( false );
-					}
-				} }
-			/>
-			<Button
-				icon={ check }
-				size="small"
-				variant="primary"
-				isBusy={ saving }
-				label={ __( 'Save', 'alkamy-custom-types' ) }
-				onClick={ () => commit( kind === 'number' && draft !== '' ? Number( draft ) : draft ) }
-			/>
-			<Button
-				icon={ closeSmall }
-				size="small"
-				disabled={ saving }
-				label={ __( 'Cancel', 'alkamy-custom-types' ) }
-				onClick={ () => setEditing( false ) }
-			/>
+					</div>
+				</Popover>
+			) }
 		</div>
 	);
 }
