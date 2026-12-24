@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0 — 2026-12-24
+
+- Added dedicated server-routed 2-column WPDS Visual Form Editor (`?page=alkamy-custom-types-form-editor`) with real Field Group, Post Type, and Custom Table pickers, visual field composer (inline fields, drag-free up/down ordering, half/full width, required/visibility/placeholder/help overrides), and sticky Live Frontend Preview.
+- Upgraded `FormService::resolve_form_fields()` and `FormRenderer` with inline custom fields, field ordering, per-field overrides, and responsive 2-column grid layout.
+
 ## 1.0.0 — 2026-12-24
 
 - Initial release of Alkamy Custom Types.

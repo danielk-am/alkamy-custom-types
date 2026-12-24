@@ -2,24 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { Page } from '@wordpress/admin-ui';
 import { DataViews, type Field, type View } from '@wordpress/dataviews';
-import { Button, Modal, Notice, TextControl, TextareaControl, ToggleControl } from '@wordpress/components';
-import { apiDelete, apiGet, apiPost, apiPut, buildQuery, type ListResponse } from '../api';
+import { Button, Modal, Notice } from '@wordpress/components';
+import { apiDelete, apiGet, apiPut, buildQuery, type ListResponse } from '../api';
 import type { BootConfig, EntryItem, FormItem } from '../types';
 import { PluginFooter } from '../components/PluginFooter';
-import { SelectField, StatusBadge } from '../components/SelectField';
-
-const EMPTY_FORM: Partial<FormItem> = {
-	slug: '',
-	title: '',
-	description: '',
-	status: 'active',
-	action_type: 'entry',
-	target_slug: '',
-	field_group_ids: [],
-	restrictions: { access: 'everyone', rate_limit_per_hour: 30, entry_limit: 0 },
-	notifications: { enabled: false, to: '', subject: 'New submission: {form_title}' },
-	settings: { submit_label: 'Submit', success_message: 'Thank you! Your submission has been received.', default_post_status: 'draft' },
-};
+import { StatusBadge } from '../components/SelectField';
 
 export function FormsScreen( { boot }: { boot: BootConfig } ) {
 	const [ tab, setTab ] = useState<'forms' | 'entries'>( 'forms' );
@@ -29,10 +16,7 @@ export function FormsScreen( { boot }: { boot: BootConfig } ) {
 	const [ entriesTotal, setEntriesTotal ] = useState( 0 );
 	const [ loading, setLoading ] = useState( true );
 	const [ notice, setNotice ] = useState<{ status: 'success' | 'error'; message: string } | null>( null );
-	const [ editing, setEditing ] = useState<Partial<FormItem> | null>( null );
 	const [ inspecting, setInspecting ] = useState<EntryItem | null>( null );
-	const [ fgIdsText, setFgIdsText ] = useState( '' );
-	const [ saving, setSaving ] = useState( false );
 
 	const [ formsView, setFormsView ] = useState<View>( {
 		type: 'table',
@@ -86,7 +70,16 @@ export function FormsScreen( { boot }: { boot: BootConfig } ) {
 
 	const formFields = useMemo<Field<FormItem>[]>(
 		() => [
-			{ id: 'title', label: __( 'Form', 'alkamy-custom-types' ), enableHiding: false },
+			{
+				id: 'title',
+				label: __( 'Form', 'alkamy-custom-types' ),
+				enableHiding: false,
+				render: ( { item } ) => (
+					<a href={ `${ boot.urls.formEditor }&id=${ item.id }` } style={ { fontWeight: 600, textDecoration: 'none' } }>
+						{ item.title }
+					</a>
+				),
+			},
 			{
 				id: 'shortcode',
 				label: __( 'Shortcode', 'alkamy-custom-types' ),
@@ -108,7 +101,7 @@ export function FormsScreen( { boot }: { boot: BootConfig } ) {
 				render: ( { item } ) => <StatusBadge status={ item.status } />,
 			},
 		],
-		[]
+		[ boot.urls.formEditor ]
 	);
 
 	const entryFields = useMemo<Field<EntryItem>[]>(
@@ -116,7 +109,14 @@ export function FormsScreen( { boot }: { boot: BootConfig } ) {
 			{ id: 'id', label: __( 'Entry', 'alkamy-custom-types' ), enableHiding: false, render: ( { item } ) => `#${ item.id }` },
 			{ id: 'form_slug', label: __( 'Form', 'alkamy-custom-types' ), render: ( { item } ) => <code className="alkamy-ct-code">{ item.form_slug }</code> },
 			{ id: 'status', label: __( 'Status', 'alkamy-custom-types' ), render: ( { item } ) => <StatusBadge status={ item.status } /> },
-			{ id: 'object_ref', label: __( 'Created Object', 'alkamy-custom-types' ), render: ( { item } ) => ( item.object_type ? `${ item.object_type } #${ item.object_id }` : 'Entry only' ) },
+			{
+				id: 'object_ref',
+				label: __( 'Created Object', 'alkamy-custom-types' ),
+				render: ( { item } ) => {
+					const target = typeof item.meta?.target_slug === 'string' && item.meta.target_slug ? `:${ item.meta.target_slug }` : '';
+					return item.object_type ? `${ item.object_type }${ target } #${ item.object_id }` : 'Entry only';
+				},
+			},
 			{ id: 'created_gmt', label: __( 'Submitted (UTC)', 'alkamy-custom-types' ) },
 		],
 		[]
@@ -126,12 +126,11 @@ export function FormsScreen( { boot }: { boot: BootConfig } ) {
 		() => [
 			{
 				id: 'edit',
-				label: __( 'Edit Form', 'alkamy-custom-types' ),
+				label: __( 'Open Form Editor', 'alkamy-custom-types' ),
 				isPrimary: true,
 				callback: ( rows: FormItem[] ) => {
 					if ( rows[ 0 ] ) {
-						setEditing( JSON.parse( JSON.stringify( rows[ 0 ] ) ) );
-						setFgIdsText( ( rows[ 0 ].field_group_ids ?? [] ).join( ', ' ) );
+						window.location.href = `${ boot.urls.formEditor }&id=${ rows[ 0 ].id }`;
 					}
 				},
 			},
@@ -158,7 +157,7 @@ export function FormsScreen( { boot }: { boot: BootConfig } ) {
 				},
 			},
 		],
-		[ loadForms ]
+		[ boot.urls.formEditor, loadForms ]
 	);
 
 	const entryActions = useMemo(
@@ -198,31 +197,6 @@ export function FormsScreen( { boot }: { boot: BootConfig } ) {
 		[ loadEntries ]
 	);
 
-	const handleSave = async () => {
-		if ( ! editing ) {
-			return;
-		}
-		setSaving( true );
-		try {
-			const payload = {
-				...editing,
-				field_group_ids: fgIdsText.split( ',' ).map( ( s ) => s.trim() ).filter( Boolean ),
-			};
-			if ( editing.id ) {
-				await apiPut( `/forms/${ editing.id }`, payload );
-			} else {
-				await apiPost( '/forms', payload );
-			}
-			setEditing( null );
-			setNotice( { status: 'success', message: __( 'Frontend form saved.', 'alkamy-custom-types' ) } );
-			await loadForms();
-		} catch ( err: unknown ) {
-			setNotice( { status: 'error', message: err instanceof Error ? err.message : __( 'Could not save form.', 'alkamy-custom-types' ) } );
-		} finally {
-			setSaving( false );
-		}
-	};
-
 	return (
 		<div className="alkamy-ct-shell">
 			<Page
@@ -233,10 +207,7 @@ export function FormsScreen( { boot }: { boot: BootConfig } ) {
 					<Button
 						variant="primary"
 						size="compact"
-						onClick={ () => {
-							setEditing( JSON.parse( JSON.stringify( EMPTY_FORM ) ) );
-							setFgIdsText( '' );
-						} }
+						href={ boot.urls.formEditor }
 					>
 						{ __( 'New Form', 'alkamy-custom-types' ) }
 					</Button>
@@ -297,103 +268,6 @@ export function FormsScreen( { boot }: { boot: BootConfig } ) {
 					/>
 				) }
 			</Page>
-
-			{ editing && (
-				<Modal
-					title={ editing.id ? __( 'Edit Frontend Form', 'alkamy-custom-types' ) : __( 'New Frontend Form', 'alkamy-custom-types' ) }
-					onRequestClose={ () => setEditing( null ) }
-					className="alkamy-ct-modal"
-					size="large"
-				>
-					<div className="alkamy-ct-form-grid">
-						<TextControl
-							label={ __( 'Form Title', 'alkamy-custom-types' ) }
-							value={ editing.title ?? '' }
-							onChange={ ( val ) => {
-								const autoSlug = ! editing.id && ! editing.slug
-									? val.toLowerCase().replace( /[^a-z0-9]+/g, '-' ).replace( /^-|-$/g, '' )
-									: editing.slug ?? '';
-								setEditing( { ...editing, title: val, slug: autoSlug } );
-							} }
-						/>
-						<TextControl
-							label={ __( 'Slug', 'alkamy-custom-types' ) }
-							value={ editing.slug ?? '' }
-							onChange={ ( val ) => setEditing( { ...editing, slug: val.toLowerCase().replace( /[^a-z0-9_-]/g, '' ) } ) }
-						/>
-						<SelectField
-							label={ __( 'Submission Action', 'alkamy-custom-types' ) }
-							value={ editing.action_type ?? 'entry' }
-							options={ [
-								{ key: 'entry', name: 'Store Entry Only' },
-								{ key: 'create_post', name: 'Create CPT Post + Entry' },
-								{ key: 'custom_table', name: 'Insert Custom Table Row + Entry' },
-							] }
-							onChange={ ( val ) => setEditing( { ...editing, action_type: val as FormItem['action_type'] } ) }
-						/>
-						<TextControl
-							label={ __( 'Target CPT or Table Slug', 'alkamy-custom-types' ) }
-							value={ editing.target_slug ?? '' }
-							onChange={ ( val ) => setEditing( { ...editing, target_slug: val } ) }
-						/>
-						<TextControl
-							label={ __( 'Field Group Slugs or IDs (comma-separated)', 'alkamy-custom-types' ) }
-							value={ fgIdsText }
-							onChange={ setFgIdsText }
-						/>
-						<SelectField
-							label={ __( 'Who Can Submit', 'alkamy-custom-types' ) }
-							value={ editing.restrictions?.access ?? 'everyone' }
-							options={ [
-								{ key: 'everyone', name: 'Everyone (Public)' },
-								{ key: 'logged_in', name: 'Logged-in Users Only' },
-								{ key: 'roles', name: 'Specific Roles' },
-							] }
-							onChange={ ( val ) =>
-								setEditing( {
-									...editing,
-									restrictions: { ...( editing.restrictions ?? {} ), access: val as 'everyone' | 'logged_in' | 'roles' },
-								} )
-							}
-						/>
-						<TextControl
-							label={ __( 'Submit Button Label', 'alkamy-custom-types' ) }
-							value={ editing.settings?.submit_label ?? 'Submit' }
-							onChange={ ( val ) => setEditing( { ...editing, settings: { ...( editing.settings ?? {} ), submit_label: val } } ) }
-						/>
-						<TextControl
-							label={ __( 'Success Message', 'alkamy-custom-types' ) }
-							value={ editing.settings?.success_message ?? '' }
-							onChange={ ( val ) => setEditing( { ...editing, settings: { ...( editing.settings ?? {} ), success_message: val } } ) }
-						/>
-						<ToggleControl
-							label={ __( 'Send Email Notification', 'alkamy-custom-types' ) }
-							checked={ Boolean( editing.notifications?.enabled ) }
-							onChange={ ( v ) => setEditing( { ...editing, notifications: { ...( editing.notifications ?? {} ), enabled: v } } ) }
-						/>
-						<TextControl
-							label={ __( 'Notification Recipient Email', 'alkamy-custom-types' ) }
-							value={ editing.notifications?.to ?? '' }
-							onChange={ ( val ) => setEditing( { ...editing, notifications: { ...( editing.notifications ?? {} ), to: val } } ) }
-						/>
-						<div className="alkamy-ct-form-grid--full">
-							<TextareaControl
-								label={ __( 'Description', 'alkamy-custom-types' ) }
-								value={ editing.description ?? '' }
-								onChange={ ( val ) => setEditing( { ...editing, description: val } ) }
-							/>
-						</div>
-					</div>
-					<div className="alkamy-ct-modal-footer">
-						<Button variant="tertiary" onClick={ () => setEditing( null ) }>
-							{ __( 'Cancel', 'alkamy-custom-types' ) }
-						</Button>
-						<Button variant="primary" isBusy={ saving } onClick={ handleSave }>
-							{ __( 'Save Form', 'alkamy-custom-types' ) }
-						</Button>
-					</div>
-				</Modal>
-			) }
 
 			{ inspecting && (
 				<Modal

@@ -288,6 +288,17 @@ final class RestController extends WP_REST_Controller {
 			)
 		);
 
+		// Form Editor context (field groups, post types, custom tables, field types).
+		register_rest_route(
+			$this->namespace,
+			'/forms/editor-context',
+			array(
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => array( $this, 'get_form_editor_context' ),
+				'permission_callback' => fn() => $this->check_cap( Capabilities::READ ),
+			)
+		);
+
 		// Frontend form submission endpoint (honors per-form access restrictions, honeypot, rate limit).
 		register_rest_route(
 			$this->namespace,
@@ -518,6 +529,10 @@ final class RestController extends WP_REST_Controller {
 			$body['table_name'] = $this->table_manager->resolve_table_name( (string) ( $body['slug'] ?? '' ) );
 		}
 
+		if ( 'forms' === $entity && isset( $body['settings']['custom_fields'] ) && is_array( $body['settings']['custom_fields'] ) ) {
+			$body['settings']['custom_fields'] = $this->sanitizer->normalize_field_definitions( $body['settings']['custom_fields'] );
+		}
+
 		$created = $this->repository->create( $entity, $body );
 		if ( is_wp_error( $created ) ) {
 			return $created;
@@ -562,6 +577,10 @@ final class RestController extends WP_REST_Controller {
 				$slug                   = (string) ( $body['slug'] ?? $existing['slug'] );
 				$body['table_name']     = $this->table_manager->resolve_table_name( $slug );
 			}
+		}
+
+		if ( 'forms' === $entity && isset( $body['settings']['custom_fields'] ) && is_array( $body['settings']['custom_fields'] ) ) {
+			$body['settings']['custom_fields'] = $this->sanitizer->normalize_field_definitions( $body['settings']['custom_fields'] );
 		}
 
 		$updated = $this->repository->update( $entity, $id, $body );
@@ -798,6 +817,24 @@ final class RestController extends WP_REST_Controller {
 			! empty( $request->get_param( 'format' ) ) ? (string) $request->get_param( 'format' ) : 'csv'
 		);
 		return is_wp_error( $res ) ? $res : new WP_REST_Response( $res, 200 );
+	}
+
+	/**
+	 * GET /forms/editor-context — real pickers payload for the 2-column Visual Form Editor.
+	 *
+	 * @return WP_REST_Response
+	 */
+	public function get_form_editor_context(): WP_REST_Response {
+		return new WP_REST_Response(
+			array(
+				'field_groups'  => $this->repository->all( 'field_groups', false ),
+				'post_types'    => $this->repository->all( 'post_types', false ),
+				'wp_post_types' => $this->available_post_types(),
+				'tables'        => $this->repository->all( 'tables', false ),
+				'field_types'   => FieldSanitizer::field_types(),
+			),
+			200
+		);
 	}
 
 	/**

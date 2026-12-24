@@ -170,4 +170,44 @@ final class CoreEngineTest extends TestCase {
 		);
 		$this->assertSame( 'Lead #42 from Jane Doe on Alkamy Test Site', $out );
 	}
+
+	public function test_form_service_resolves_inline_fields_order_and_overrides(): void {
+		$repo    = new SchemaRepository();
+		$dtm     = new DynamicTableManager( $repo );
+		$san     = new FieldSanitizer();
+		$rel     = new RelationService();
+		$set     = new SettingsService();
+		$reg     = new TypeRegistrar( $repo, $san, $rel, $set );
+		$records = new RecordsService( $repo, $dtm, $reg, $san, $rel );
+		$forms   = new FormService( $repo, $records, $dtm, $san );
+
+		$form = array(
+			'action_type'     => 'entry',
+			'field_group_ids' => array(),
+			'settings'        => array(
+				'custom_fields'   => array(
+					array( 'name' => 'first_name', 'label' => 'First Name', 'type' => 'text', 'required' => true ),
+					array( 'name' => 'email', 'label' => 'Email', 'type' => 'email', 'required' => true ),
+					array( 'name' => 'internal_code', 'label' => 'Internal', 'type' => 'text' ),
+				),
+				'field_order'     => array( 'email', 'first_name' ),
+				'field_overrides' => array(
+					'first_name'    => array( 'width' => 'half', 'placeholder' => 'Jane' ),
+					'email'         => array( 'width' => 'half', 'label' => 'Work Email' ),
+					'internal_code' => array( 'hidden' => true ),
+				),
+			),
+		);
+
+		$visible = $forms->resolve_form_fields( $form, false );
+		$this->assertCount( 2, $visible );
+		$this->assertSame( 'email', $visible[0]['name'] );
+		$this->assertSame( 'Work Email', $visible[0]['label'] );
+		$this->assertSame( 'half', $visible[0]['width'] );
+		$this->assertSame( 'first_name', $visible[1]['name'] );
+		$this->assertSame( 'Jane', $visible[1]['placeholder'] );
+
+		$all = $forms->resolve_form_fields( $form, true );
+		$this->assertCount( 3, $all );
+	}
 }

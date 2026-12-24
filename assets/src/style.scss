@@ -265,6 +265,308 @@ body.alkamy-custom-types-screen #wpbody-content {
 	border-radius: 4px;
 }
 
+.alkamy-ct-code--block {
+	display: block;
+	padding: 8px 10px;
+	overflow-x: auto;
+}
+
+.alkamy-ct-muted {
+	font-size: 12px;
+	color: var(--wpds-color-foreground-content-neutral-weak, #646970);
+}
+
+/* 2-Column Workspace inside wp-admin (AGENTS.md standard: static header, overflow visible, stretch + sticky right sidebar) */
+.alkamy-ct-shell--two-col .admin-ui-page__header {
+	position: static !important;
+}
+
+.alkamy-ct-shell--two-col .admin-ui-page,
+.alkamy-ct-shell--two-col .admin-ui-page__content {
+	overflow: visible !important;
+}
+
+.alkamy-ct-breadcrumbs {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 15px;
+	line-height: 20px;
+}
+
+.alkamy-ct-breadcrumbs a {
+	color: var(--wpds-color-foreground-content-neutral-weak, #646970);
+	text-decoration: none;
+	font-weight: 400;
+}
+
+.alkamy-ct-breadcrumbs a:hover {
+	color: var(--wpds-color-foreground-interactive-brand, #3858e9);
+}
+
+.alkamy-ct-breadcrumbs h1 {
+	font-size: 15px;
+	line-height: 20px;
+	font-weight: 600;
+}
+
+.alkamy-ct-workspace {
+	display: grid;
+	grid-template-columns: minmax(0, 1.35fr) minmax(340px, 0.95fr);
+	align-items: stretch;
+	flex: 1 1 auto;
+}
+
+.alkamy-ct-workspace__main {
+	padding: 20px var(--wpds-dimension-padding-2xl, 24px) 32px;
+}
+
+.alkamy-ct-workspace__aside {
+	border-left: 1px solid var(--wpds-color-stroke-surface-neutral-weak, #e0e0e0);
+	background: var(--wpds-color-background-surface-neutral, #f9f9fa);
+	padding: 20px var(--wpds-dimension-padding-2xl, 24px) 32px;
+}
+
+.alkamy-ct-workspace__sticky {
+	position: sticky;
+	top: 48px;
+	display: grid;
+	gap: 16px;
+}
+
+@media (max-width: 1080px) {
+	.alkamy-ct-workspace {
+		grid-template-columns: 1fr;
+	}
+	.alkamy-ct-workspace__aside {
+		border-left: 0;
+		border-top: 1px solid var(--wpds-color-stroke-surface-neutral-weak, #e0e0e0);
+	}
+	.alkamy-ct-workspace__sticky {
+		position: static;
+	}
+}
+
+.alkamy-ct-section-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	margin-bottom: 12px;
+}
+
+.alkamy-ct-quick-add {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.alkamy-ct-checkbox-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+	gap: 8px;
+}
+
+.alkamy-ct-empty-box {
+	padding: 20px;
+	border: 1px dashed var(--wpds-color-stroke-surface-neutral-weak, #c3c4c7);
+	border-radius: 6px;
+	font-size: 13px;
+	color: var(--wpds-color-foreground-content-neutral-weak, #646970);
+	text-align: center;
+}
+
+.alkamy-ct-field-stack {
+	display: grid;
+	gap: 8px;
+}
+
+.alkamy-ct-field-item {
+	border: 1px solid var(--wpds-color-stroke-surface-neutral-weak, #e0e0e0);
+	border-radius: 6px;
+	background: #ffffff;
+}
+
+.alkamy-ct-field-item.is-hidden {
+	opacity: 0.6;
+}
+
+.alkamy-ct-field-item__bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 8px 10px;
+}
+
+.alkamy-ct-field-item__summary {
+	appearance: none;
+	border: 0;
+	background: transparent;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	text-align: left;
+	cursor: pointer;
+	padding: 2px 0;
+	flex: 1 1 auto;
+	font-size: 13px;
+	color: inherit;
+}
+
+.alkamy-ct-field-item__controls {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+}
+
+.alkamy-ct-field-item__body {
+	padding: 12px 14px 14px;
+	border-top: 1px solid #eeeeee;
+	background: #fcfcfc;
+}
+
+/* Live Frontend Preview card */
+.alkamy-ct-preview-card,
+.alkamy-ct-embed-card {
+	border: 1px solid var(--wpds-color-stroke-surface-neutral-weak, #e0e0e0);
+	border-radius: 8px;
+	background: #ffffff;
+	padding: 18px;
+}
+
+.alkamy-ct-preview-card__header,
+.alkamy-ct-embed-card__row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin-bottom: 14px;
+}
+
+.alkamy-ct-preview-card__eyebrow {
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: #646970;
+}
+
+.alkamy-ct-preview-form {
+	display: grid;
+	gap: 14px;
+}
+
+.alkamy-ct-preview-form__title {
+	margin: 0;
+	font-size: 16px;
+	font-weight: 600;
+}
+
+.alkamy-ct-preview-form__desc {
+	margin: -6px 0 0;
+	font-size: 13px;
+	color: #50575e;
+}
+
+.alkamy-ct-preview-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 12px;
+}
+
+.alkamy-ct-preview-field {
+	display: grid;
+	gap: 5px;
+}
+
+.alkamy-ct-preview-field--full {
+	grid-column: 1 / -1;
+}
+
+.alkamy-ct-preview-field--half {
+	grid-column: span 1;
+}
+
+.alkamy-ct-preview-field label {
+	font-size: 12px;
+	font-weight: 600;
+	color: #1e1e1e;
+}
+
+.alkamy-ct-preview-field input[type="text"],
+.alkamy-ct-preview-field input[type="email"],
+.alkamy-ct-preview-field input[type="url"],
+.alkamy-ct-preview-field input[type="number"],
+.alkamy-ct-preview-field input[type="date"],
+.alkamy-ct-preview-field select,
+.alkamy-ct-preview-field textarea {
+	width: 100%;
+	padding: 7px 10px;
+	border: 1px solid #d4d4d8;
+	border-radius: 5px;
+	background: #ffffff;
+	font-size: 13px;
+	box-sizing: border-box;
+}
+
+.alkamy-ct-preview-field small {
+	font-size: 11px;
+	color: #646970;
+}
+
+.alkamy-ct-preview-checkbox {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-weight: 400 !important;
+}
+
+.alkamy-ct-preview-empty {
+	padding: 18px;
+	border: 1px dashed #dcdcde;
+	border-radius: 6px;
+	font-size: 12px;
+	color: #646970;
+	text-align: center;
+}
+
+.alkamy-ct-preview-submit {
+	justify-self: start;
+	padding: 8px 16px;
+	border: 0;
+	border-radius: 6px;
+	background: #18181b;
+	color: #ffffff;
+	font-size: 13px;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.alkamy-ct-preview-success {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 10px 12px;
+	border-radius: 6px;
+	background: #e7f6ec;
+	color: #116329;
+	font-size: 12px;
+}
+
+.alkamy-ct-preview-reset {
+	appearance: none;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	text-decoration: underline;
+	font-size: 11px;
+	cursor: pointer;
+}
+
 /* Quiet Alkamy branded footer pinned above #wpfooter */
 .alkamy-ct-footer {
 	margin-top: auto;
