@@ -75,9 +75,122 @@ final class AdminScreens {
 	 */
 	public function register_hooks(): void {
 		add_action( 'admin_menu', array( $this, 'register_menus' ), 20 );
+		add_action( 'load-edit.php', array( $this, 'maybe_redirect_classic_list' ) );
+		add_filter( 'parent_file', array( $this, 'filter_parent_file' ) );
+		add_filter( 'submenu_file', array( $this, 'filter_submenu_file' ), 10, 2 );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_admin_assets' ) );
 		add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue_editor_assets' ) );
 		add_filter( 'admin_body_class', array( $this, 'filter_admin_body_class' ) );
+	}
+
+	/**
+	 * Determine whether a post type's classic `edit.php` list screen should open in WPDS Admin Views.
+	 *
+	 * @param string $post_type Post type slug.
+	 * @return bool
+	 */
+	public function is_classic_list_replaced( string $post_type ): bool {
+		$post_type = sanitize_key( $post_type );
+		if ( '' === $post_type ) {
+			return false;
+		}
+		$cfg      = $this->settings->get();
+		$replaced = is_array( $cfg['replace_classic_lists'] ?? null ) ? $cfg['replace_classic_lists'] : array();
+		if ( in_array( $post_type, $replaced, true ) ) {
+			return true;
+		}
+		$cpt = $this->repository->find_by_slug( 'post_types', $post_type );
+		if ( is_array( $cpt ) && is_array( $cpt['args'] ?? null ) && ! empty( $cpt['args']['replace_classic_list'] ) ) {
+			return true;
+		}
+		return false;
+	}
+
+	/**
+	 * Safely redirect classic `edit.php?post_type=*` GET requests to the WPDS Admin View
+	 * when enabled for that post type (preserving `?classic=1` escape hatch and bulk actions).
+	 *
+	 * @return void
+	 */
+	public function maybe_redirect_classic_list(): void {
+		$method = isset( $_SERVER['REQUEST_METHOD'] ) ? strtoupper( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) ) : 'GET';
+		if ( 'GET' !== $method ) {
+			return;
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( isset( $_GET['classic'] ) || isset( $_GET['action'] ) || isset( $_GET['action2'] ) || isset( $_GET['trashed'] ) || isset( $_GET['untrashed'] ) || isset( $_GET['deleted'] ) ) {
+			return;
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$post_type = isset( $_GET['post_type'] ) ? sanitize_key( wp_unslash( $_GET['post_type'] ) ) : 'post';
+		if ( ! $this->is_classic_list_replaced( $post_type ) || ! post_type_exists( $post_type ) ) {
+			return;
+		}
+		$pt_obj = get_post_type_object( $post_type );
+		$cap    = ( $pt_obj && isset( $pt_obj->cap->edit_posts ) ) ? (string) $pt_obj->cap->edit_posts : Capabilities::READ;
+		if ( ! current_user_can( $cap ) && ! current_user_can( Capabilities::READ ) ) {
+			return;
+		}
+
+		$is_alkamy_cpt = null !== $this->repository->find_by_slug( 'post_types', $post_type );
+		$target_url    = $is_alkamy_cpt
+			? admin_url( 'admin.php?page=alkamy-records-cpt-' . $post_type )
+			: admin_url( 'admin.php?page=alkamy-custom-types-records&kind=post_type&target=' . $post_type );
+
+		wp_safe_redirect( $target_url );
+		exit;
+	}
+
+	/**
+	 * Keep the native post type parent menu expanded when viewing its WPDS Admin View.
+	 *
+	 * @param string $parent_file Current parent menu file.
+	 * @return string
+	 */
+	public function filter_parent_file( string $parent_file ): string {
+		$pt = $this->current_records_post_type();
+		if ( '' !== $pt && $this->is_classic_list_replaced( $pt ) ) {
+			return 'post' === $pt ? 'edit.php' : 'edit.php?post_type=' . $pt;
+		}
+		return $parent_file;
+	}
+
+	/**
+	 * Keep "All {Plural}" highlighted in the native post type submenu when classic list replacement is active.
+	 *
+	 * @param string|null $submenu_file Current submenu file.
+	 * @param string      $parent_file  Current parent file.
+	 * @return string|null
+	 */
+	public function filter_submenu_file( ?string $submenu_file, string $parent_file ): ?string {
+		$pt = $this->current_records_post_type();
+		if ( '' !== $pt && $this->is_classic_list_replaced( $pt ) ) {
+			$expected_parent = 'post' === $pt ? 'edit.php' : 'edit.php?post_type=' . $pt;
+			if ( $parent_file === $expected_parent ) {
+				return $expected_parent;
+			}
+		}
+		return $submenu_file;
+	}
+
+	/**
+	 * Resolve post type slug if the current wp-admin page is a WPDS post_type Records screen.
+	 *
+	 * @return string
+	 */
+	private function current_records_post_type(): string {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+		if ( 0 === strpos( $page, 'alkamy-records-cpt-' ) ) {
+			return sanitize_key( substr( $page, strlen( 'alkamy-records-cpt-' ) ) );
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$kind = isset( $_GET['kind'] ) ? sanitize_key( wp_unslash( $_GET['kind'] ) ) : '';
+		if ( 'alkamy-custom-types-records' === $page && 'post_type' === $kind ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			return isset( $_GET['target'] ) ? sanitize_key( wp_unslash( $_GET['target'] ) ) : '';
+		}
+		return '';
 	}
 
 	/**
@@ -162,14 +275,15 @@ final class AdminScreens {
 			}
 		}
 
-		// Add a "DataView" companion submenu under every Alkamy-managed CPT.
+		// Add an "Admin View" companion submenu under every Alkamy-managed CPT (hidden when replacing classic edit.php).
 		foreach ( $this->repository->all( 'post_types', true ) as $cpt ) {
 			$slug = sanitize_key( (string) ( $cpt['slug'] ?? '' ) );
 			if ( '' === $slug || ! post_type_exists( $slug ) ) {
 				continue;
 			}
+			$parent   = $this->is_classic_list_replaced( $slug ) ? '' : ( 'edit.php?post_type=' . $slug );
 			$cpt_hook = add_submenu_page(
-				'edit.php?post_type=' . $slug,
+				$parent,
 				sprintf(
 					/* translators: %s: post type plural label */
 					__( '%s Admin View', 'alkamy-custom-types' ),
@@ -284,6 +398,12 @@ final class AdminScreens {
 			$entity_id              = isset( $_GET['id'] ) ? absint( wp_unslash( $_GET['id'] ) ) : 0;
 			$screen_cfg['entityId'] = $entity_id;
 			$screen_cfg['formId']   = $entity_id;
+			if ( 'view_editor' === $screen_cfg['screen'] ) {
+				// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+				$screen_cfg['targetKind'] = isset( $_GET['target_kind'] ) ? sanitize_key( wp_unslash( $_GET['target_kind'] ) ) : '';
+				// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+				$screen_cfg['targetSlug'] = isset( $_GET['target_slug'] ) ? sanitize_key( wp_unslash( $_GET['target_slug'] ) ) : '';
+			}
 		}
 
 		$asset_file = ALKAMY_CUSTOM_TYPES_DIR . 'build/index.asset.php';
@@ -330,12 +450,14 @@ final class AdminScreens {
 		$boot = array_merge(
 			$screen_cfg,
 			array(
-				'version'    => ALKAMY_CUSTOM_TYPES_VERSION,
-				'restRoot'   => rest_url( 'alkamy-custom-types/v1' ),
-				'nonce'      => wp_create_nonce( 'wp_rest' ),
-				'adminUrl'   => admin_url( 'admin.php' ),
-				'recordsUrl' => admin_url( 'admin.php?page=alkamy-custom-types-records' ),
-				'urls'       => array(
+				'version'          => ALKAMY_CUSTOM_TYPES_VERSION,
+				'restRoot'         => rest_url( 'alkamy-custom-types/v1' ),
+				'nonce'            => wp_create_nonce( 'wp_rest' ),
+				'ajaxUrl'          => admin_url( 'admin-ajax.php' ),
+				'classicColsNonce' => wp_create_nonce( 'alkamy_ct_classic_cols' ),
+				'adminUrl'         => admin_url( 'admin.php' ),
+				'recordsUrl'       => admin_url( 'admin.php?page=alkamy-custom-types-records' ),
+				'urls'             => array(
 					'overview'          => admin_url( 'admin.php?page=' . self::TOP_SLUG ),
 					'postTypes'         => admin_url( 'admin.php?page=alkamy-custom-types-post-types' ),
 					'postTypeEditor'    => admin_url( 'admin.php?page=alkamy-custom-types-post-type-editor' ),
@@ -353,9 +475,9 @@ final class AdminScreens {
 					'formEditor'        => admin_url( 'admin.php?page=alkamy-custom-types-form-editor' ),
 					'settings'          => admin_url( 'admin.php?page=alkamy-custom-types-settings' ),
 				),
-				'canManage'  => current_user_can( Capabilities::MANAGE ) || current_user_can( 'manage_options' ),
-				'canEdit'    => current_user_can( Capabilities::EDIT ) || current_user_can( 'manage_options' ),
-				'canDelete'  => current_user_can( Capabilities::DELETE ) || current_user_can( 'manage_options' ),
+				'canManage'        => current_user_can( Capabilities::MANAGE ) || current_user_can( 'manage_options' ),
+				'canEdit'          => current_user_can( Capabilities::EDIT ) || current_user_can( 'manage_options' ),
+				'canDelete'        => current_user_can( Capabilities::DELETE ) || current_user_can( 'manage_options' ),
 			)
 		);
 

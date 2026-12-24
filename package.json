@@ -1,6 +1,6 @@
 {
 	"name": "alkamy-custom-types",
-	"version": "1.2.1",
+	"version": "1.3.0",
 	"private": true,
 	"description": "WPDS admin UI, Block Editor custom fields panel, Gutenberg custom-form block, and frontend form styles for Alkamy Custom Types.",
 	"scripts": {

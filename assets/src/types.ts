@@ -28,6 +28,8 @@ export interface BootConfig {
 	version: string;
 	restRoot: string;
 	nonce: string;
+	ajaxUrl?: string;
+	classicColsNonce?: string;
 	adminUrl: string;
 	recordsUrl: string;
 	urls: {
@@ -174,6 +176,34 @@ export interface CustomTableItem {
 	updated_gmt: string;
 }
 
+export interface ColumnConfig {
+	key: string;
+	label?: string;
+	width?: string;
+	sortable?: boolean;
+	filterable?: boolean;
+	primary_filter?: boolean;
+	editable?: boolean;
+}
+
+export interface TaxonomyTermItem {
+	id: number;
+	slug: string;
+	name: string;
+}
+
+export interface TaxonomySchemaDef {
+	slug: string;
+	label: string;
+	hierarchical: boolean;
+	terms: TaxonomyTermItem[];
+}
+
+export interface ClassicColumnDef {
+	key: string;
+	label: string;
+}
+
 export interface SavedViewItem {
 	id: number;
 	slug: string;
@@ -184,7 +214,14 @@ export interface SavedViewItem {
 	layout_type: 'table' | 'grid' | 'list';
 	columns: string[];
 	filters: Array<Record<string, unknown>>;
-	view_config: Record<string, unknown>;
+	view_config: {
+		per_page?: number;
+		sort_field?: string;
+		sort_direction?: 'asc' | 'desc';
+		inline_edit_default?: boolean;
+		column_configs?: Record<string, ColumnConfig>;
+		[key: string]: unknown;
+	};
 	updated_gmt: string;
 }
 
@@ -268,6 +305,8 @@ export interface RecordItem {
 	created_gmt: string;
 	updated_gmt: string;
 	fields: Record<string, unknown>;
+	taxonomies?: Record<string, TaxonomyTermItem[]>;
+	classic_columns?: Record<string, { text: string; html: string }>;
 }
 
 export interface PluginSettings {
@@ -276,6 +315,8 @@ export interface PluginSettings {
 	enable_local_json_sync: boolean;
 	local_json_path: string;
 	default_per_page: number;
+	replace_classic_lists: string[];
+	enable_classic_column_bridge: boolean;
 	mcp_public_schema: boolean;
 	mcp_public_post_types: string[];
 	mcp_public_tables: string[];

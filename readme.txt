@@ -4,7 +4,7 @@ Tags: custom-post-types, custom-fields, custom-tables, options-pages, forms
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 1.2.1
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -32,6 +32,12 @@ Alkamy Custom Types brings custom post types, taxonomies, custom fields, custom 
 3. Open **Custom Types** in WordPress admin to install a starter blueprint, import ACF or SCF JSON, or create your own post types, fields, custom tables, admin views, and forms.
 
 == Changelog ==
+
+= 1.3.0 =
+* Added classic `edit.php?post_type=*` list screen replacement (per-post-type toggle and site-wide picker in Tools & Settings for core and third-party post types) with native sidebar menu highlighting and a `?classic=1` escape hatch.
+* Added a read-only Classic Column Bridge so third-party plugin columns (such as SEO scores) carry over automatically into WPDS Admin Views alongside native Taxonomy columns.
+* Upgraded the Admin View Editor into a full Custom Columns Manager (custom column headings, widths, sorting, toolbar filters, pinned primary filters, inline edit toggles, default sort, and per-page settings).
+* Added server-side custom field sorting (`meta_value` / `meta_value_num` and custom table columns), multi-operator server-side filtering (`meta_query`, `tax_query`, status, and custom tables), View Set switching, and click-to-edit inline cells across all Records screens.
 
 = 1.2.1 =
 * Rewrote admin microcopy, subtitles, menu labels, starter blueprints, empty states, and notices into calm, plain WordPress English with zero internal engineering jargon.

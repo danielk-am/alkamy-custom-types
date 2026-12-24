@@ -9,6 +9,7 @@ import { PluginFooter } from '../components/PluginFooter';
 interface SettingsPayload {
 	settings: PluginSettings;
 	post_types: PostTypeItem[];
+	wp_post_types?: Array<{ slug: string; label: string }>;
 	tables: CustomTableItem[];
 }
 
@@ -25,6 +26,7 @@ const IMPORT_KEY_LABELS: Record<string, string> = {
 export function SettingsScreen( { boot }: { boot: BootConfig } ) {
 	const [ settings, setSettings ] = useState<PluginSettings | null>( null );
 	const [ postTypes, setPostTypes ] = useState<PostTypeItem[]>( [] );
+	const [ wpPostTypes, setWpPostTypes ] = useState<Array<{ slug: string; label: string }>>( [] );
 	const [ tables, setTables ] = useState<CustomTableItem[]>( [] );
 	const [ loading, setLoading ] = useState( true );
 	const [ saving, setSaving ] = useState( false );
@@ -37,6 +39,7 @@ export function SettingsScreen( { boot }: { boot: BootConfig } ) {
 			.then( ( res ) => {
 				setSettings( res.settings );
 				setPostTypes( res.post_types );
+				setWpPostTypes( res.wp_post_types ?? [] );
 				setTables( res.tables );
 			} )
 			.catch( ( err: unknown ) => {
@@ -96,7 +99,11 @@ export function SettingsScreen( { boot }: { boot: BootConfig } ) {
 		}
 	};
 
-	const toggleSlug = ( key: 'mcp_public_post_types' | 'mcp_public_tables', slug: string, checked: boolean ) => {
+	const toggleSlug = (
+		key: 'mcp_public_post_types' | 'mcp_public_tables' | 'replace_classic_lists',
+		slug: string,
+		checked: boolean
+	) => {
 		if ( ! settings ) {
 			return;
 		}
@@ -149,6 +156,35 @@ export function SettingsScreen( { boot }: { boot: BootConfig } ) {
 									onChange={ ( v ) => setSettings( { ...settings, enable_editor_sidebar: v } ) }
 								/>
 							</div>
+
+							<hr className="alkamy-ct-section-divider" />
+							<h2 className="alkamy-ct-section-title">{ __( 'Classic List Screens (edit.php)', 'alkamy-custom-types' ) }</h2>
+							<p className="alkamy-ct-muted" style={ { marginTop: 0, marginBottom: '12px', fontSize: '13px' } }>
+								{ __( 'Open selected post types in modern Admin Views with custom columns, filters, sorting, and inline editing. You can always switch back via the menu.', 'alkamy-custom-types' ) }
+							</p>
+							{ wpPostTypes.length > 0 && (
+								<fieldset className="alkamy-ct-fieldset" style={ { marginBottom: '14px' } }>
+									<legend>{ __( 'Replace classic list screen for', 'alkamy-custom-types' ) }</legend>
+									<div className="alkamy-ct-checkbox-grid">
+										{ wpPostTypes.map( ( pt ) => (
+											<CheckboxControl
+												key={ pt.slug }
+												__nextHasNoMarginBottom
+												label={ `${ pt.label } (${ pt.slug })` }
+												checked={ ( settings.replace_classic_lists ?? [] ).includes( pt.slug ) }
+												onChange={ ( v ) => toggleSlug( 'replace_classic_lists', pt.slug, v ) }
+											/>
+										) ) }
+									</div>
+								</fieldset>
+							) }
+							<ToggleControl
+								__nextHasNoMarginBottom
+								label={ __( 'Bridge third-party plugin columns', 'alkamy-custom-types' ) }
+								help={ __( 'Carry over read-only columns registered by other plugins (such as SEO scores) into Admin Views.', 'alkamy-custom-types' ) }
+								checked={ settings.enable_classic_column_bridge !== false }
+								onChange={ ( v ) => setSettings( { ...settings, enable_classic_column_bridge: v } ) }
+							/>
 
 							<hr className="alkamy-ct-section-divider" />
 							<h2 className="alkamy-ct-section-title">{ __( 'AI & Abilities API Access', 'alkamy-custom-types' ) }</h2>

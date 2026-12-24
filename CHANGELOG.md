@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0 — 2026-12-25
+
+- Added classic `edit.php?post_type=*` list screen replacement (per-post-type toggle in Post Type Editor Visibility tab and site-wide picker in Tools & Settings for any core or third-party post type) with native sidebar menu highlighting (`parent_file` / `submenu_file`) and a `?classic=1` escape hatch.
+- Added `ClassicColumnsBridge` to discover and safely bridge read-only third-party `manage_{post_type}_posts_columns` columns (such as Alkamy SEO scores) into WPDS Admin Views, plus first-class native Taxonomy columns with term pills, filtering, and inline editing.
+- Upgraded `ViewEditorScreen` into a full Custom Columns Manager (custom heading, width, sortable, filterable, pinned primary filter, inline editable, default sort column/direction, items per page, and inline-edit default).
+- Added server-side custom column sorting and rich multi-operator filtering across `RecordsService` (`WP_Query` `meta_query` + `tax_query`) and `DynamicTableManager` (parameterized SQL operators), plus View Set switching and click-to-edit inline cells (`InlineEditCell`) in `RecordsScreen`.
+
 ## 1.2.1 — 2026-12-25
 
 - Rewrote admin microcopy, subtitles, menu labels, starter blueprints, empty states, and notices into plain WordPress English (removing internal developer jargon and fixing 3 factual mismatches in starter blueprint descriptions).

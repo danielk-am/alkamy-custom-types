@@ -738,12 +738,24 @@ final class RestController extends WP_REST_Controller {
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public function list_records( WP_REST_Request $request ) {
+		$raw_filters = $request->get_param( 'filters' );
+		$filters     = array();
+		if ( is_string( $raw_filters ) && '' !== $raw_filters ) {
+			$decoded = json_decode( $raw_filters, true );
+			if ( is_array( $decoded ) ) {
+				$filters = $decoded;
+			}
+		} elseif ( is_array( $raw_filters ) ) {
+			$filters = $raw_filters;
+		}
+
 		$res = $this->records->list_records(
 			(string) $request->get_param( 'kind' ),
 			(string) $request->get_param( 'target' ),
 			array(
 				'search'   => (string) $request->get_param( 'search' ),
 				'status'   => (string) $request->get_param( 'status' ),
+				'filters'  => $filters,
 				'orderby'  => (string) $request->get_param( 'orderby' ),
 				'order'    => (string) $request->get_param( 'order' ),
 				'page'     => ! empty( $request->get_param( 'page' ) ) ? (int) $request->get_param( 'page' ) : 1,
@@ -829,10 +841,26 @@ final class RestController extends WP_REST_Controller {
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public function export_records( WP_REST_Request $request ) {
+		$raw_filters = $request->get_param( 'filters' );
+		$filters     = array();
+		if ( is_string( $raw_filters ) && '' !== $raw_filters ) {
+			$decoded = json_decode( $raw_filters, true );
+			if ( is_array( $decoded ) ) {
+				$filters = $decoded;
+			}
+		} elseif ( is_array( $raw_filters ) ) {
+			$filters = $raw_filters;
+		}
 		$res = $this->records->export_records(
 			(string) $request->get_param( 'kind' ),
 			(string) $request->get_param( 'target' ),
-			! empty( $request->get_param( 'format' ) ) ? (string) $request->get_param( 'format' ) : 'csv'
+			! empty( $request->get_param( 'format' ) ) ? (string) $request->get_param( 'format' ) : 'csv',
+			array(
+				'search'  => (string) $request->get_param( 'search' ),
+				'filters' => $filters,
+				'orderby' => (string) $request->get_param( 'orderby' ),
+				'order'   => (string) $request->get_param( 'order' ),
+			)
 		);
 		return is_wp_error( $res ) ? $res : new WP_REST_Response( $res, 200 );
 	}
@@ -944,10 +972,11 @@ final class RestController extends WP_REST_Controller {
 	public function get_settings(): WP_REST_Response {
 		return new WP_REST_Response(
 			array(
-				'settings'   => $this->settings->get(),
-				'post_types' => $this->repository->all( 'post_types', false ),
-				'tables'     => $this->repository->all( 'tables', false ),
-				'forms'      => $this->repository->all( 'forms', false ),
+				'settings'      => $this->settings->get(),
+				'post_types'    => $this->repository->all( 'post_types', false ),
+				'wp_post_types' => $this->available_post_types(),
+				'tables'        => $this->repository->all( 'tables', false ),
+				'forms'         => $this->repository->all( 'forms', false ),
 			),
 			200
 		);

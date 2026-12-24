@@ -15,6 +15,7 @@ use Alkamy\CustomTypes\Database\DynamicTableManager;
 use Alkamy\CustomTypes\Database\SchemaManager;
 use Alkamy\CustomTypes\DataStore\SchemaRepository;
 use Alkamy\CustomTypes\Frontend\FormRenderer;
+use Alkamy\CustomTypes\Integration\ClassicColumnsBridge;
 use Alkamy\CustomTypes\Integration\TypeRegistrar;
 use Alkamy\CustomTypes\Rest\RestController;
 use Alkamy\CustomTypes\Security\Capabilities;
@@ -89,23 +90,25 @@ final class Plugin {
 
 		SchemaManager::maybe_upgrade();
 
-		$capabilities  = new Capabilities();
-		$repository    = new SchemaRepository();
-		$table_manager = new DynamicTableManager( $repository );
-		$sanitizer     = new FieldSanitizer();
-		$relations     = new RelationService();
-		$settings      = new SettingsService();
-		$registrar     = new TypeRegistrar( $repository, $sanitizer, $relations, $settings );
-		$records       = new RecordsService( $repository, $table_manager, $registrar, $sanitizer, $relations );
-		$blueprints    = new BlueprintService( $repository, $table_manager, $sanitizer );
-		$forms         = new FormService( $repository, $records, $table_manager, $sanitizer );
-		$form_renderer = new FormRenderer( $repository, $forms );
-		$rest          = new RestController( $repository, $table_manager, $registrar, $records, $blueprints, $forms, $sanitizer, $settings );
-		$abilities     = new AbilitiesRegistrar( $repository, $records, $blueprints, $settings );
-		$admin         = new AdminScreens( $repository, $registrar, $settings );
+		$capabilities   = new Capabilities();
+		$repository     = new SchemaRepository();
+		$table_manager  = new DynamicTableManager( $repository );
+		$sanitizer      = new FieldSanitizer();
+		$relations      = new RelationService();
+		$settings       = new SettingsService();
+		$registrar      = new TypeRegistrar( $repository, $sanitizer, $relations, $settings );
+		$classic_bridge = new ClassicColumnsBridge();
+		$records        = new RecordsService( $repository, $table_manager, $registrar, $sanitizer, $relations, $settings, $classic_bridge );
+		$blueprints     = new BlueprintService( $repository, $table_manager, $sanitizer );
+		$forms          = new FormService( $repository, $records, $table_manager, $sanitizer );
+		$form_renderer  = new FormRenderer( $repository, $forms );
+		$rest           = new RestController( $repository, $table_manager, $registrar, $records, $blueprints, $forms, $sanitizer, $settings );
+		$abilities      = new AbilitiesRegistrar( $repository, $records, $blueprints, $settings );
+		$admin          = new AdminScreens( $repository, $registrar, $settings );
 
 		$capabilities->register();
 		$registrar->register_hooks();
+		$classic_bridge->register_hooks();
 		$form_renderer->register_hooks();
 		add_action( 'rest_api_init', array( $rest, 'register_routes' ) );
 		$abilities->register_hooks();
