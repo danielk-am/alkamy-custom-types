@@ -170,7 +170,7 @@ final class SchemaRepository {
 			}
 		}
 
-		if ( ! empty( $args['search'] ) && ! empty( $schema['search'] ) ) {
+		if ( ! empty( $args['search'] ) ) {
 			$like       = '%' . $wpdb->esc_like( sanitize_text_field( (string) $args['search'] ) ) . '%';
 			$or_clauses = array();
 			foreach ( $schema['search'] as $col ) {

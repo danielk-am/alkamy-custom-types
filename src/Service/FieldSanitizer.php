@@ -400,11 +400,11 @@ final class FieldSanitizer {
 					return new \WP_Error( 'alkamy_invalid_number', sprintf( __( '"%s" must be numeric.', 'alkamy-custom-types' ), $label ), array( 'status' => 400 ) );
 				}
 				$num = (float) $value;
-				if ( isset( $field['min'] ) && null !== $field['min'] && $num < (float) $field['min'] ) {
+				if ( isset( $field['min'] ) && $num < (float) $field['min'] ) {
 					/* translators: %s: field label */
 					return new \WP_Error( 'alkamy_number_min', sprintf( __( '"%s" is below the minimum value.', 'alkamy-custom-types' ), $label ), array( 'status' => 400 ) );
 				}
-				if ( isset( $field['max'] ) && null !== $field['max'] && $num > (float) $field['max'] ) {
+				if ( isset( $field['max'] ) && $num > (float) $field['max'] ) {
 					/* translators: %s: field label */
 					return new \WP_Error( 'alkamy_number_max', sprintf( __( '"%s" exceeds the maximum value.', 'alkamy-custom-types' ), $label ), array( 'status' => 400 ) );
 				}
