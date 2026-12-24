@@ -210,4 +210,20 @@ final class CoreEngineTest extends TestCase {
 		$all = $forms->resolve_form_fields( $form, true );
 		$this->assertCount( 3, $all );
 	}
+
+	public function test_settings_service_sanitizes_replace_classic_lists_and_column_bridge(): void {
+		$settings = new SettingsService();
+		$defaults = SettingsService::defaults();
+		$this->assertSame( array(), $defaults['replace_classic_lists'] );
+		$this->assertTrue( $defaults['enable_classic_column_bridge'] );
+
+		$updated = $settings->update(
+			array(
+				'replace_classic_lists'        => array( 'Portfolio', 'post', 'post', '!!invalid!!' ),
+				'enable_classic_column_bridge' => false,
+			)
+		);
+		$this->assertSame( array( 'portfolio', 'post', 'invalid' ), $updated['replace_classic_lists'] );
+		$this->assertFalse( $updated['enable_classic_column_bridge'] );
+	}
 }

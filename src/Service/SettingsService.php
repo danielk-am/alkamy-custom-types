@@ -25,16 +25,18 @@ final class SettingsService {
 	 */
 	public static function defaults(): array {
 		return array(
-			'enable_block_bindings'    => true,
-			'enable_editor_sidebar'    => true,
-			'enable_local_json_sync'   => false,
-			'local_json_path'          => 'alkamy-types-json',
-			'default_per_page'         => 20,
-			'mcp_public_schema'        => false,
-			'mcp_public_post_types'    => array(),
-			'mcp_public_tables'        => array(),
-			'mcp_public_forms'         => array(),
-			'delete_data_on_uninstall' => false,
+			'enable_block_bindings'        => true,
+			'enable_editor_sidebar'        => true,
+			'enable_local_json_sync'       => false,
+			'local_json_path'              => 'alkamy-types-json',
+			'default_per_page'             => 20,
+			'replace_classic_lists'        => array(),
+			'enable_classic_column_bridge' => true,
+			'mcp_public_schema'            => false,
+			'mcp_public_post_types'        => array(),
+			'mcp_public_tables'            => array(),
+			'mcp_public_forms'             => array(),
+			'delete_data_on_uninstall'     => false,
 		);
 	}
 
@@ -60,16 +62,18 @@ final class SettingsService {
 	public function update( array $input ): array {
 		$current = $this->get();
 		$next    = array(
-			'enable_block_bindings'    => array_key_exists( 'enable_block_bindings', $input ) ? (bool) $input['enable_block_bindings'] : (bool) $current['enable_block_bindings'],
-			'enable_editor_sidebar'    => array_key_exists( 'enable_editor_sidebar', $input ) ? (bool) $input['enable_editor_sidebar'] : (bool) $current['enable_editor_sidebar'],
-			'enable_local_json_sync'   => array_key_exists( 'enable_local_json_sync', $input ) ? (bool) $input['enable_local_json_sync'] : (bool) $current['enable_local_json_sync'],
-			'local_json_path'          => array_key_exists( 'local_json_path', $input ) ? trim( sanitize_text_field( (string) $input['local_json_path'] ), '/\\' ) : (string) $current['local_json_path'],
-			'default_per_page'         => array_key_exists( 'default_per_page', $input ) ? min( 100, max( 5, (int) $input['default_per_page'] ) ) : (int) $current['default_per_page'],
-			'mcp_public_schema'        => array_key_exists( 'mcp_public_schema', $input ) ? (bool) $input['mcp_public_schema'] : (bool) $current['mcp_public_schema'],
-			'mcp_public_post_types'    => array_key_exists( 'mcp_public_post_types', $input ) ? $this->sanitize_slug_list( $input['mcp_public_post_types'] ) : (array) $current['mcp_public_post_types'],
-			'mcp_public_tables'        => array_key_exists( 'mcp_public_tables', $input ) ? $this->sanitize_slug_list( $input['mcp_public_tables'] ) : (array) $current['mcp_public_tables'],
-			'mcp_public_forms'         => array_key_exists( 'mcp_public_forms', $input ) ? $this->sanitize_slug_list( $input['mcp_public_forms'] ) : (array) $current['mcp_public_forms'],
-			'delete_data_on_uninstall' => array_key_exists( 'delete_data_on_uninstall', $input ) ? (bool) $input['delete_data_on_uninstall'] : (bool) $current['delete_data_on_uninstall'],
+			'enable_block_bindings'        => array_key_exists( 'enable_block_bindings', $input ) ? (bool) $input['enable_block_bindings'] : (bool) $current['enable_block_bindings'],
+			'enable_editor_sidebar'        => array_key_exists( 'enable_editor_sidebar', $input ) ? (bool) $input['enable_editor_sidebar'] : (bool) $current['enable_editor_sidebar'],
+			'enable_local_json_sync'       => array_key_exists( 'enable_local_json_sync', $input ) ? (bool) $input['enable_local_json_sync'] : (bool) $current['enable_local_json_sync'],
+			'local_json_path'              => array_key_exists( 'local_json_path', $input ) ? trim( sanitize_text_field( (string) $input['local_json_path'] ), '/\\' ) : (string) $current['local_json_path'],
+			'default_per_page'             => array_key_exists( 'default_per_page', $input ) ? min( 100, max( 5, (int) $input['default_per_page'] ) ) : (int) $current['default_per_page'],
+			'replace_classic_lists'        => array_key_exists( 'replace_classic_lists', $input ) ? $this->sanitize_slug_list( $input['replace_classic_lists'] ) : (array) $current['replace_classic_lists'],
+			'enable_classic_column_bridge' => array_key_exists( 'enable_classic_column_bridge', $input ) ? (bool) $input['enable_classic_column_bridge'] : (bool) $current['enable_classic_column_bridge'],
+			'mcp_public_schema'            => array_key_exists( 'mcp_public_schema', $input ) ? (bool) $input['mcp_public_schema'] : (bool) $current['mcp_public_schema'],
+			'mcp_public_post_types'        => array_key_exists( 'mcp_public_post_types', $input ) ? $this->sanitize_slug_list( $input['mcp_public_post_types'] ) : (array) $current['mcp_public_post_types'],
+			'mcp_public_tables'            => array_key_exists( 'mcp_public_tables', $input ) ? $this->sanitize_slug_list( $input['mcp_public_tables'] ) : (array) $current['mcp_public_tables'],
+			'mcp_public_forms'             => array_key_exists( 'mcp_public_forms', $input ) ? $this->sanitize_slug_list( $input['mcp_public_forms'] ) : (array) $current['mcp_public_forms'],
+			'delete_data_on_uninstall'     => array_key_exists( 'delete_data_on_uninstall', $input ) ? (bool) $input['delete_data_on_uninstall'] : (bool) $current['delete_data_on_uninstall'],
 		);
 
 		update_option( self::OPTION_NAME, $next, false );

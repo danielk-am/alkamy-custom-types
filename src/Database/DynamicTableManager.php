@@ -293,14 +293,15 @@ final class DynamicTableManager {
 			}
 		}
 
-		$page     = max( 1, (int) ( $args['page'] ?? 1 ) );
-		$per_page = min( 100, max( 1, (int) ( $args['per_page'] ?? 20 ) ) );
-		$orderby  = (string) ( $args['orderby'] ?? 'id' );
-		if ( ! in_array( $orderby, $sortable, true ) ) {
-			$orderby = 'id';
+		$page        = max( 1, (int) ( $args['page'] ?? 1 ) );
+		$per_page    = min( 100, max( 1, (int) ( $args['per_page'] ?? 20 ) ) );
+		$raw_orderby = (string) ( $args['orderby'] ?? 'id' );
+		if ( 0 === strpos( $raw_orderby, 'f_' ) ) {
+			$raw_orderby = substr( $raw_orderby, 2 );
 		}
-		$order = strtoupper( (string) ( $args['order'] ?? 'DESC' ) );
-		$order = ( 'ASC' === $order ) ? 'ASC' : 'DESC';
+		$orderby = in_array( $raw_orderby, $sortable, true ) ? $raw_orderby : 'id';
+		$order   = strtoupper( (string) ( $args['order'] ?? 'DESC' ) );
+		$order   = ( 'ASC' === $order ) ? 'ASC' : 'DESC';
 
 		$scope     = 'entity:' . $slug;
 		$cache_key = md5( (string) wp_json_encode( array( $slug, $args, $page, $per_page, $orderby, $order ) ) );
@@ -320,6 +321,63 @@ final class DynamicTableManager {
 
 		if ( ! empty( $args['filters'] ) && is_array( $args['filters'] ) ) {
 			foreach ( $args['filters'] as $col_name => $value ) {
+				// Structured DataViews filter: { field, operator, value }.
+				if ( is_int( $col_name ) && is_array( $value ) && isset( $value['field'] ) ) {
+					$raw_field = (string) $value['field'];
+					if ( 0 === strpos( $raw_field, 'f_' ) ) {
+						$raw_field = substr( $raw_field, 2 );
+					}
+					$clean_col = $this->sanitize_identifier( $raw_field, 48 );
+					$is_status = ( 'status' === $clean_col );
+					if ( '' === $clean_col || ( ! $is_status && ! isset( $col_map[ $clean_col ] ) ) ) {
+						continue;
+					}
+					$op  = sanitize_text_field( (string) ( $value['operator'] ?? 'is' ) );
+					$val = $value['value'] ?? null;
+					if ( null === $val || '' === $val || ( is_array( $val ) && empty( $val ) ) ) {
+						continue;
+					}
+					if ( in_array( $op, array( 'isAny', 'isNone', 'isNotAll' ), true ) ) {
+						$vals = is_array( $val ) ? $val : array( $val );
+						$vals = array_values( array_map( static fn( $v ): string => sanitize_text_field( (string) $v ), $vals ) );
+						if ( ! empty( $vals ) ) {
+							$placeholders = implode( ',', array_fill( 0, count( $vals ), '%s' ) );
+							$sql_op       = 'isAny' === $op ? 'IN' : 'NOT IN';
+							$where[]      = "{$clean_col} {$sql_op} ({$placeholders})";
+							foreach ( $vals as $v ) {
+								$params[] = $v;
+							}
+						}
+					} elseif ( 'between' === $op && is_array( $val ) && count( $val ) >= 2 ) {
+						$where[]  = "{$clean_col} BETWEEN %s AND %s";
+						$params[] = sanitize_text_field( (string) $val[0] );
+						$params[] = sanitize_text_field( (string) $val[1] );
+					} elseif ( 'contains' === $op || 'notContains' === $op ) {
+						$sql_op   = 'contains' === $op ? 'LIKE' : 'NOT LIKE';
+						$where[]  = "{$clean_col} {$sql_op} %s";
+						$params[] = '%' . $wpdb->esc_like( sanitize_text_field( (string) $val ) ) . '%';
+					} elseif ( 'startsWith' === $op ) {
+						$where[]  = "{$clean_col} LIKE %s";
+						$params[] = $wpdb->esc_like( sanitize_text_field( (string) $val ) ) . '%';
+					} else {
+						$scalar = is_array( $val ) ? (string) ( $val[0] ?? '' ) : (string) $val;
+						if ( isset( $col_map[ $clean_col ] ) && 'boolean' === $col_map[ $clean_col ]['type'] ) {
+							$scalar = filter_var( $scalar, FILTER_VALIDATE_BOOLEAN ) ? '1' : '0';
+						}
+						$sql_op = match ( $op ) {
+							'isNot'                        => '!=',
+							'greaterThan', 'after'         => '>',
+							'lessThan', 'before'           => '<',
+							'greaterThanOrEqual', 'afterInc' => '>=',
+							'lessThanOrEqual', 'beforeInc' => '<=',
+							default                        => '=',
+						};
+						$where[]  = "{$clean_col} {$sql_op} %s";
+						$params[] = sanitize_text_field( $scalar );
+					}
+					continue;
+				}
+
 				$clean_col = $this->sanitize_identifier( (string) $col_name, 48 );
 				if ( '' === $clean_col || ! isset( $col_map[ $clean_col ] ) || '' === (string) $value ) {
 					continue;

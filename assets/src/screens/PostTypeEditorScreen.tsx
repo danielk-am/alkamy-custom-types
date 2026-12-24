@@ -480,6 +480,15 @@ export function PostTypeEditorScreen( { boot }: { boot: BootConfig } ) {
 														checked={ item.args?.show_in_menu !== false }
 														onChange={ ( v ) => setArg( 'show_in_menu', v ) }
 													/>
+													<div className="alkamy-ct-form-grid--full">
+														<ToggleControl
+															__nextHasNoMarginBottom
+															label={ __( 'Replace classic list screen', 'alkamy-custom-types' ) }
+															help={ __( 'Open this post type in the modern Admin View by default (classic list remains available in the menu).', 'alkamy-custom-types' ) }
+															checked={ Boolean( item.args?.replace_classic_list ) }
+															onChange={ ( v ) => setArg( 'replace_classic_list', v ) }
+														/>
+													</div>
 												</div>
 											) }
 
