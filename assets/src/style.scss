@@ -1,15 +1,52 @@
 /* Full-bleed wp-admin integration scoped strictly to Alkamy Custom Types screens. */
-body.alkamy-custom-types-screen #wpcontent {
-	padding-left: 0;
-}
+body.alkamy-custom-types-screen {
 
-body.alkamy-custom-types-screen #wpbody-content {
-	padding-bottom: 52px;
+	#wpcontent {
+		padding-left: 0;
+		display: flex;
+		flex-direction: column;
+	}
+
+	#wpbody {
+		flex: 1 0 auto;
+		display: flex;
+		flex-direction: column;
+	}
+
+	#wpbody-content {
+		flex: 1 0 auto;
+		display: flex;
+		flex-direction: column;
+		float: none;
+		padding-bottom: 0;
+	}
+
+	&:not(.alkamy-shell-active) {
+
+		#wpcontent {
+			height: auto;
+			min-height: calc(100vh - 73px);
+
+			@media (max-width: 782px) {
+				min-height: calc(100vh - 46px);
+			}
+		}
+
+		#wpfooter {
+			position: static;
+			display: flow-root;
+		}
+	}
+
+	&.alkamy-shell-active:not(.is-fullscreen-mode) #wpbody-content {
+		padding-bottom: 0;
+	}
 }
 
 .alkamy-custom-types-root {
 	margin: 0;
-	min-height: calc(100vh - 32px);
+	flex: 1 0 auto;
+	min-height: 0;
 	display: flex;
 	flex-direction: column;
 	background: var(--wpds-color-background-surface-neutral, #fcfcfc);
@@ -46,19 +83,20 @@ body.alkamy-custom-types-screen #wpbody-content {
 }
 
 .alkamy-ct-shell {
-	flex: 1 1 auto;
+	flex: 1 0 auto;
 	display: flex;
 	flex-direction: column;
-	min-height: calc(100vh - 32px);
+	min-height: 0;
 	background: var(--wpds-color-background-surface-neutral-strong, #ffffff);
 }
 
 /* Match both legacy .admin-ui-page and @wordpress/admin-ui@3.4+ CSS Module .admin-ui-navigable-region. */
 .alkamy-ct-shell > .admin-ui-page,
 .alkamy-ct-shell > .admin-ui-navigable-region {
-	flex: 1 1 auto;
+	flex: 1 0 auto;
 	display: flex;
 	flex-direction: column;
+	height: auto;
 	overflow: visible !important;
 }
 
