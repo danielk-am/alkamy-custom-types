@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace Alkamy\CustomTypes\Service;
 
+use Alkamy\CustomTypes\DataStore\SchemaRepository;
+
 /**
  * Does not register field providers or modify source data.
  * Callers must authorise access to the object and select a trusted field.
@@ -86,6 +88,17 @@ final class HistoricalFieldReader {
 	public function option( string $prefix, array $field ) {
 		if ( '' === $prefix || sanitize_key( $prefix ) !== $prefix ) {
 			return null;
+		}
+		$name   = (string) ( $field['name'] ?? '' );
+		$routes = apply_filters( 'alkamy_types_legacy_settings_routes', array() );
+		foreach ( $routes as $slug => $route ) {
+			if ( $prefix !== $route['prefix'] || ! in_array( $name, $route['fields'], true ) ) {
+				continue;
+			}
+			$page = ( new SchemaRepository() )->find_by_slug( 'options_pages', $slug );
+			if ( 'active' === ( $page['status'] ?? '' ) && array_key_exists( $name, $page['values'] ?? array() ) ) {
+				return $this->read( $field, static fn( string $key ) => $name === $key ? $page['values'][ $name ] : null );
+			}
 		}
 		return $this->read( $field, static fn( string $key ) => get_option( $prefix . '_' . $key, null ) );
 	}

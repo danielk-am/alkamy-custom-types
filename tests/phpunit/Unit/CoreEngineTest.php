@@ -498,4 +498,58 @@ final class CoreEngineTest extends TestCase {
 			}
 		};
 	}
+
+	/** Import preserves ordered selections and compact dates without trusting arbitrary link targets. */
+	public function test_legacy_editor_storage_contracts(): void {
+		$GLOBALS['wpdb'] = $this->create_in_memory_wpdb();
+		$repo            = new SchemaRepository();
+		$san             = new FieldSanitizer();
+		$import          = new BlueprintService( $repo, new DynamicTableManager( $repo ), $san );
+		$import->import_acf_json(
+			array(
+				array(
+					'menu_slug'  => 'example',
+					'page_title' => 'Example',
+					'capability' => 'edit_posts',
+				),
+				array(
+					'key'    => 'group_review',
+					'title'  => 'Review',
+					'fields' => array(
+						array(
+							'type'     => 'post_object',
+							'key'      => 'field_refs',
+							'name'     => 'refs',
+							'multiple' => 1,
+						),
+						array(
+							'type' => 'date_picker',
+							'key'  => 'field_date',
+							'name' => 'day',
+						),
+						array(
+							'type'    => 'message',
+							'key'     => 'field_link',
+							'message' => '<a href="edit.php?post_type=ra_food_menu">Open</a>',
+						),
+						array(
+							'type'    => 'message',
+							'key'     => 'field_bad',
+							'message' => '<a href="https://example.invalid">Open</a>',
+						),
+					),
+				),
+			)
+		);
+		$fields = $repo->find_by_slug( 'field_groups', 'group_review' )['fields'];
+		$this->assertSame( 'manage_options', $repo->find_by_slug( 'options_pages', 'example' )['capability'] );
+		$this->assertSame( array( 15, 12 ), $san->sanitize_value( $fields[0], array( '15', '12' ) ) );
+		$this->assertInstanceOf( \WP_Error::class, $san->sanitize_value( $fields[0], '15,12' ) );
+		$this->assertInstanceOf( \WP_Error::class, $san->sanitize_value( $fields[0], array( '-1' ) ) );
+		$this->assertSame( '20270403', $san->sanitize_value( $fields[1], '2027-04-03' ) );
+		$this->assertSame( '20270403', $san->sanitize_value( $fields[1], '20270403' ) );
+		$this->assertInstanceOf( \WP_Error::class, $san->sanitize_value( $fields[1], '2027-02-29' ) );
+		$this->assertSame( 'ra_food_menu', $fields[2]['list_post_type'] );
+		$this->assertSame( '', $fields[3]['list_post_type'] );
+	}
 }

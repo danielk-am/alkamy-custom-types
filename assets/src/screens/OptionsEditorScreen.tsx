@@ -26,6 +26,7 @@ export function OptionsEditorScreen( { boot }: { boot: BootConfig } ) {
 		null
 	);
 	const [ values, setValues ] = useState< Record< string, unknown > >( {} );
+	const [ changes, setChanges ] = useState< Record< string, unknown > >( {} );
 	const [ dirty, setDirty ] = useState( false );
 	const [ loading, setLoading ] = useState( true );
 	const [ saving, setSaving ] = useState( false );
@@ -64,7 +65,10 @@ export function OptionsEditorScreen( { boot }: { boot: BootConfig } ) {
 		setSaving( true );
 		setNotice( null );
 		try {
-			await apiPut( `/options-pages/${ slug }/values`, { values } );
+			await apiPut( `/options-pages/${ slug }/values`, {
+				values: changes,
+			} );
+			setChanges( {} );
 			setDirty( false );
 			setNotice( {
 				status: 'success',
@@ -87,6 +91,7 @@ export function OptionsEditorScreen( { boot }: { boot: BootConfig } ) {
 	};
 
 	const setFieldValue = ( name: string, val: unknown ) => {
+		setChanges( ( prev ) => ( { ...prev, [ name ]: val } ) );
 		setValues( ( prev ) => ( { ...prev, [ name ]: val } ) );
 		setDirty( true );
 	};
@@ -189,7 +194,17 @@ function SettingFields( {
 							className="alkamy-ct-form-grid--full"
 						>
 							<h3>{ f.label }</h3>
-							{ f.message && <p>{ f.message }</p> }
+							{ f.list_url ? (
+								<Button
+									variant="secondary"
+									size="compact"
+									href={ f.list_url }
+								>
+									{ f.message }
+								</Button>
+							) : (
+								f.message && <p>{ f.message }</p>
+							) }
 						</div>
 					);
 				}
@@ -321,6 +336,47 @@ function SettingFields( {
 						</fieldset>
 					);
 				}
+				if ( f.type === 'post_object' && f.multiple ) {
+					return (
+						<TextControl
+							key={ f.name }
+							label={ f.label }
+							help={ __(
+								'Post IDs, separated by commas.',
+								'alkamy-custom-types'
+							) }
+							value={
+								Array.isArray( val )
+									? val.join( ',' )
+									: String( val )
+							}
+							onChange={ ( v ) =>
+								setFieldValue(
+									f.name,
+									v.trim()
+										? v
+												.split( ',' )
+												.map( ( id ) => id.trim() )
+										: []
+								)
+							}
+						/>
+					);
+				}
+				if ( f.type === 'date' && f.compact_date ) {
+					return (
+						<TextControl
+							key={ f.name }
+							label={ f.label }
+							type="date"
+							value={ String( val ).replace(
+								/^(\d{4})(\d{2})(\d{2})$/,
+								'$1-$2-$3'
+							) }
+							onChange={ ( v ) => setFieldValue( f.name, v ) }
+						/>
+					);
+				}
 				if ( f.type === 'toggle' ) {
 					return (
 						<div
@@ -375,7 +431,10 @@ function SettingFields( {
 									),
 								},
 								...Object.entries( f.choices ).map(
-									( [ k, v ] ) => ( { key: k, name: v } )
+									( [ k, v ] ) => ( {
+										key: k,
+										name: v,
+									} )
 								),
 							] }
 							onChange={ ( v ) => setFieldValue( f.name, v ) }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.3.0
+
+* Preserve multi-post selections, dates, map attributes and internal list links. Support reviewed settings routes without modifying the original options.
+
 ## 2.2.1
 
 * Preserve flattened group and repeater metadata when editing nested post fields.

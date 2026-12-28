@@ -111,6 +111,9 @@ export interface FieldDefinition {
 	default_value?: string;
 	required?: boolean;
 	message?: string;
+	list_url?: string;
+	multiple?: boolean;
+	compact_date?: boolean;
 	return_format?: string;
 	show_in_rest?: boolean;
 	allow_in_bindings?: boolean;

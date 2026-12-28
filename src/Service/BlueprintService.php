@@ -212,13 +212,15 @@ final class BlueprintService {
 				if ( null !== $this->repository->find_by_slug( 'options_pages', $slug ) ) {
 					return new \WP_Error( 'alkamy_existing_page', __( 'This settings page already exists. The existing page and values have been retained.', 'alkamy-custom-types' ), array( 'status' => 409 ) );
 				}
+				// Only a reviewed server-side route may delegate settings to post editors.
+				$delegate = 'edit_posts' === ( $item['capability'] ?? '' ) && true === apply_filters( 'alkamy_types_allow_post_editors', false, $slug );
 				// Omit values on purpose. Schema imports must never reset saved settings.
 				$blueprint['options_pages'][] = array(
 					'slug'        => $slug,
 					'page_title'  => sanitize_text_field( (string) ( $item['page_title'] ?? $item['title'] ?? $slug ) ),
 					'menu_title'  => sanitize_text_field( (string) ( $item['menu_title'] ?? $item['title'] ?? $slug ) ),
-					'parent_slug' => 'alkamy-custom-types',
-					'capability'  => 'manage_options',
+					'parent_slug' => $delegate ? 'edit.php' : 'alkamy-custom-types',
+					'capability'  => $delegate ? 'edit_posts' : 'manage_options',
 					'status'      => 'paused',
 				);
 				continue;
@@ -393,11 +395,18 @@ final class BlueprintService {
 			$type = 'multi_select';
 		}
 
+		$list_type = '';
+		if ( 'message' === $type && preg_match( '~href="edit[.]php[?]post_type=([a-z0-9_-]{1,20})"~', (string) ( $f['message'] ?? '' ), $match ) ) {
+			$list_type = $match[1];
+		}
 		$sub_fields = $this->map_siblings( (array) ( $f['sub_fields'] ?? array() ) );
 		$layout     = in_array( $type, array( 'tab', 'message' ), true );
 		return array(
 			'key'                  => sanitize_key( (string) ( $f['key'] ?? '' ) ),
 			'name'                 => sanitize_key( (string) ( $layout ? ( $f['key'] ?? '' ) : ( $f['name'] ?? '' ) ) ),
+			'list_post_type'       => $list_type,
+			'multiple'             => 'post_object' === $type && ! empty( $f['multiple'] ),
+			'compact_date'         => 'date_picker' === $acf_type,
 			'message'              => sanitize_textarea_field( (string) ( $f['message'] ?? '' ) ),
 			'return_format'        => sanitize_text_field( (string) ( $f['return_format'] ?? '' ) ),
 			'show_in_rest'         => false,

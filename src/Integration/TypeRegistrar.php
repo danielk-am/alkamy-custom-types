@@ -579,6 +579,9 @@ final class TypeRegistrar {
 					$val = $reader->post( $post->ID, $field );
 				}
 			}
+			if ( 'date' === $type && ! empty( $field['compact_date'] ) && is_string( $val ) ) {
+				$val = preg_replace( '/^([0-9]{4})([0-9]{2})([0-9]{2})$/D', '$1-$2-$3', $val );
+			}
 			if ( 'google_map' === $type ) {
 				foreach ( array(
 					'address' => __( 'Address', 'alkamy-custom-types' ),
@@ -606,6 +609,10 @@ final class TypeRegistrar {
 					echo '<option value="' . esc_attr( (string) $ck ) . '" ' . selected( (string) $val, (string) $ck, false ) . '>' . esc_html( (string) $cv ) . '</option>';
 				}
 				echo '</select>';
+			} elseif ( 'post_object' === $type && ! empty( $field['multiple'] ) ) {
+				$ids = is_array( $val ) ? $val : array();
+				echo '<input type="text" id="' . esc_attr( $id ) . '" name="alkamy_post_ids[' . esc_attr( $name ) . ']" value="' . esc_attr( implode( ', ', array_map( 'absint', $ids ) ) ) . '" class="widefat" />';
+				echo '<small>' . esc_html__( 'Post IDs, separated by commas.', 'alkamy-custom-types' ) . '</small>';
 			} elseif ( in_array( $type, array( 'group', 'repeater', 'flexible_content', 'link', 'gallery', 'relationship', 'multi_select', 'checkbox' ), true ) ) {
 				$json_val = is_string( $val ) ? $val : (string) wp_json_encode( ! empty( $val ) ? $val : array() );
 				echo '<textarea id="' . esc_attr( $id ) . '" name="alkamy_fields_json[' . esc_attr( $name ) . ']" rows="3" class="widefat code">' . esc_textarea( $json_val ) . '</textarea>';
@@ -671,7 +678,10 @@ final class TypeRegistrar {
 			if ( $nested && ! is_string( $raw_json[ $name ] ?? null ) ) {
 				continue;
 			}
-			if ( array_key_exists( $name, $raw_json ) ) {
+			if ( 'post_object' === $field['type'] && ! empty( $field['multiple'] ) && isset( $_POST['alkamy_post_ids'][ $name ] ) && is_string( $_POST['alkamy_post_ids'][ $name ] ) ) {
+				$csv = sanitize_text_field( wp_unslash( $_POST['alkamy_post_ids'][ $name ] ) );
+				$val = '' === $csv ? array() : array_map( 'trim', explode( ',', $csv ) );
+			} elseif ( array_key_exists( $name, $raw_json ) ) {
 				$decoded = json_decode( (string) $raw_json[ $name ], true );
 				if ( ! is_array( $decoded ) ) {
 					continue;
@@ -695,7 +705,10 @@ final class TypeRegistrar {
 			}
 
 			if ( 'google_map' === $field['type'] && is_array( $clean ) ) {
-				$clean += (array) get_post_meta( $post_id, $name, true );
+				$existing = get_post_meta( $post_id, $name, true );
+				if ( is_array( $existing ) ) {
+					$clean += $existing;
+				}
 			}
 			if ( $nested ) {
 				$reader  = new HistoricalFieldReader( null, true );

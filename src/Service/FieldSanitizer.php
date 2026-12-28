@@ -343,6 +343,9 @@ final class FieldSanitizer {
 				'preserve_choice_keys' => ! empty( $raw['preserve_choice_keys'] ),
 				'sub_fields'           => $sub_fields,
 				'conditional_logic'    => $conditional,
+				'list_post_type'       => sanitize_key( (string) ( $raw['list_post_type'] ?? '' ) ),
+				'multiple'             => 'post_object' === $type && ! empty( $raw['multiple'] ),
+				'compact_date'         => 'date' === $type && ! empty( $raw['compact_date'] ),
 				'message'              => sanitize_textarea_field( (string) ( $raw['message'] ?? '' ) ),
 				'return_format'        => sanitize_text_field( (string) ( $raw['return_format'] ?? '' ) ),
 			);
@@ -377,6 +380,29 @@ final class FieldSanitizer {
 				),
 				array( 'status' => 400 )
 			);
+		}
+
+		if ( 'date' === $type && ! empty( $field['compact_date'] ) && ! $is_empty ) {
+			$text   = is_string( $value ) ? $value : '';
+			$format = str_contains( $text, '-' ) ? 'Y-m-d' : 'Ymd';
+			$date   = \DateTimeImmutable::createFromFormat( '!' . $format, $text );
+			if ( ! $date || $date->format( $format ) !== $text ) {
+				return new \WP_Error( 'alkamy_invalid_date', __( 'Enter a valid date.', 'alkamy-custom-types' ), array( 'status' => 400 ) );
+			}
+			return $date->format( 'Ymd' );
+		}
+		if ( 'post_object' === $type && ! empty( $field['multiple'] ) ) {
+			$ids = array();
+			if ( ! is_array( $value ) || ! array_is_list( $value ) ) {
+				return new \WP_Error( 'alkamy_invalid_ids', __( 'Select a list of posts.', 'alkamy-custom-types' ), array( 'status' => 400 ) );
+			}
+			foreach ( $value as $id ) {
+				if ( ! ( is_int( $id ) || is_string( $id ) ) || (string) absint( $id ) !== (string) $id || ! absint( $id ) ) {
+					return new \WP_Error( 'alkamy_invalid_id', __( 'Select valid posts.', 'alkamy-custom-types' ), array( 'status' => 400 ) );
+				}
+				$ids[] = absint( $id );
+			}
+			return $ids;
 		}
 
 		switch ( $type ) {
