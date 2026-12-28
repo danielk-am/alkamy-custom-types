@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.2.1
+
+* Preserve flattened group and repeater metadata when editing nested post fields.
+
 ## 2.2.0
 
 * Add a read-only PHP reader for historical field values and nested options.

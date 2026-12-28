@@ -1,9 +1,18 @@
 <?php
+/**
+ * Regression tests for nested storage.
+ *
+ * @package Alkamy\CustomTypes
+ */
+
 namespace Alkamy\CustomTypes\Tests\Unit;
 
 use Alkamy\CustomTypes\Service\HistoricalFieldReader;
 use PHPUnit\Framework\TestCase;
+
+/** Historical field reader tests. */
 final class HistoricalFieldReaderTest extends TestCase {
+	/** Formatting requires an explicit renderer. */
 	public function test_rendering_is_explicit(): void {
 		$raw   = new HistoricalFieldReader();
 		$view  = new HistoricalFieldReader( static fn( string $html ): string => '<p>' . $html . '</p>' );
@@ -24,6 +33,7 @@ final class HistoricalFieldReaderTest extends TestCase {
 		);
 	}
 
+	/** Legacy nested reads preserve source values. */
 	public function test_flat_rows_do_not_mutate_the_source(): void {
 		$a      = array(
 			'rules'        => 2,
@@ -77,5 +87,44 @@ final class HistoricalFieldReaderTest extends TestCase {
 			)
 		);
 		$this->assertSame( '20260131', $a['rules_0_day'] );
+	}
+
+	/** Editable values stay raw while presentation formats nested rows. */
+	public function test_native_rows_keep_nested_fields_and_skip_private_values(): void {
+		$field  = array(
+			'name'       => 'rows',
+			'type'       => 'repeater',
+			'sub_fields' => array(
+				array(
+					'name'       => 'details',
+					'type'       => 'group',
+					'sub_fields' => array(
+						array(
+							'name'          => 'day',
+							'type'          => 'date',
+							'return_format' => 'Y-m-d',
+						),
+						array(
+							'name' => 'hidden',
+							'type' => 'password',
+						),
+					),
+				),
+			),
+		);
+		$data   = array(
+			array(
+				'details' => array(
+					'day'    => '20270101',
+					'hidden' => 'skip',
+				),
+			),
+		);
+		$read   = static fn( string $name ) => 'rows' === $name ? $data : null;
+		$reader = new HistoricalFieldReader();
+		$this->assertSame( array( array( 'details' => array( 'day' => '2027-01-01' ) ) ), $reader->read( $field, $read ) );
+		$this->assertSame( array( 'day' => '20270101' ), ( new HistoricalFieldReader( null, true ) )->read( $field, $read )[0]['details'] );
+		$this->assertFalse( $reader->read( $field, static fn() => array() ) );
+		$this->assertFalse( $reader->read( $field, static fn() => array( 'bad' ) ) );
 	}
 }

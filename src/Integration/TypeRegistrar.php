@@ -11,6 +11,7 @@ namespace Alkamy\CustomTypes\Integration;
 
 use Alkamy\CustomTypes\DataStore\SchemaRepository;
 use Alkamy\CustomTypes\Service\FieldSanitizer;
+use Alkamy\CustomTypes\Service\HistoricalFieldReader;
 use Alkamy\CustomTypes\Service\RelationService;
 use Alkamy\CustomTypes\Service\SettingsService;
 
@@ -572,6 +573,12 @@ final class TypeRegistrar {
 				continue;
 			}
 			$val = get_post_meta( $post->ID, $name, true );
+			if ( in_array( $type, array( 'group', 'repeater' ), true ) ) {
+				$reader = new HistoricalFieldReader( null, true );
+				if ( $name !== $reader->storage_key( $post->ID, $field ) ) {
+					$val = $reader->post( $post->ID, $field );
+				}
+			}
 			if ( 'google_map' === $type ) {
 				foreach ( array(
 					'address' => __( 'Address', 'alkamy-custom-types' ),
@@ -660,9 +667,22 @@ final class TypeRegistrar {
 			if ( in_array( $field['type'], array( 'message', 'tab' ), true ) || ! $this->sanitizer->evaluate_conditional_logic( $field, $raw_scalar ) ) {
 				continue;
 			}
+			$nested = in_array( $field['type'], array( 'group', 'repeater' ), true );
+			if ( $nested && ! is_string( $raw_json[ $name ] ?? null ) ) {
+				continue;
+			}
 			if ( array_key_exists( $name, $raw_json ) ) {
 				$decoded = json_decode( (string) $raw_json[ $name ], true );
-				$val     = is_array( $decoded ) ? $decoded : array();
+				if ( ! is_array( $decoded ) ) {
+					continue;
+				}
+				if ( 'repeater' === $field['type'] && ( ! array_is_list( $decoded ) || count( $decoded ) > 10000 || count( array_filter( $decoded, 'is_array' ) ) !== count( $decoded ) || ! str_starts_with( ltrim( $raw_json[ $name ] ), '[' ) ) ) {
+					continue;
+				}
+				if ( 'group' === $field['type'] && ! empty( $decoded ) && array_is_list( $decoded ) ) {
+					continue;
+				}
+				$val = $decoded;
 			} elseif ( array_key_exists( $name, $raw_scalar ) ) {
 				$val = $raw_scalar[ $name ];
 			} else {
@@ -677,7 +697,19 @@ final class TypeRegistrar {
 			if ( 'google_map' === $field['type'] && is_array( $clean ) ) {
 				$clean += (array) get_post_meta( $post_id, $name, true );
 			}
-			update_post_meta( $post_id, $name, $clean );
+			if ( $nested ) {
+				$reader  = new HistoricalFieldReader( null, true );
+				$storage = $reader->storage_key( $post_id, $field );
+				if ( $name !== $storage ) {
+					$current = $reader->post( $post_id, $field );
+					if ( $val === $current || ( false === $current && array() === $val ) ) {
+						continue;
+					}
+				}
+				update_post_meta( $post_id, $storage, wp_slash( $clean ) );
+			} else {
+				update_post_meta( $post_id, $name, $clean );
+			}
 
 			if ( 'relationship' === $field['type'] && is_array( $clean ) ) {
 				$this->relations->sync(

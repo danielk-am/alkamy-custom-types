@@ -4,7 +4,7 @@ Tags: custom-post-types, custom-fields, custom-tables, options-pages, admin-view
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 2.2.0
+Stable tag: 2.2.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -45,6 +45,9 @@ Alkamy Custom Types brings custom post types, taxonomies, custom fields, custom 
 Forms have moved to the standalone Alkamy Forms plugin. Existing forms and submissions database tables (`alkamy_types_forms` and `alkamy_types_entries`) are preserved intact for 1-click migration when you install Alkamy Forms.
 
 == Changelog ==
+
+= 2.2.1 =
+* Preserve flattened group and repeater metadata when editing nested post fields.
 
 = 2.0.0 - 2026-12-28 =
 * **Breaking architectural change:** Decoupled the embedded Forms module (Forms UI, Visual Form Editor, `alkamy/custom-form` block, `[alkamy_form]` shortcode, frontend form bundle, and `/forms` & `/entries` REST endpoints) into the standalone **Alkamy Forms** plugin so both plugins stay focused with zero shortcode or block collisions.

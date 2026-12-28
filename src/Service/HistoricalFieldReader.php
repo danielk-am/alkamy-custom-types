@@ -18,8 +18,9 @@ final class HistoricalFieldReader {
 	 * Optional presentation callback. Raw reads must never execute embedded content.
 	 *
 	 * @param (\Closure(string):string)|null $rich_text Trusted renderer for front-end output.
+	 * @param bool                           $raw_values Keep scalar editor values unformatted.
 	 */
-	public function __construct( private readonly ?\Closure $rich_text = null ) {}
+	public function __construct( private readonly ?\Closure $rich_text = null, private readonly bool $raw_values = false ) {}
 
 	/**
 	 * Read existing post metadata, including flattened repeater keys.
@@ -32,7 +33,47 @@ final class HistoricalFieldReader {
 		if ( $post_id <= 0 ) {
 			return null;
 		}
-		return $this->read( $field, static fn( string $key ) => metadata_exists( 'post', $post_id, $key ) ? get_post_meta( $post_id, $key, true ) : null );
+		$name    = (string) ( $field['name'] ?? '' );
+		$storage = $this->storage_key( $post_id, $field );
+		return $this->read(
+			$field,
+			static function ( string $key ) use ( $post_id, $name, $storage ) {
+				if ( $name === $key && $storage !== $name && metadata_exists( 'post', $post_id, $storage ) ) {
+					return get_post_meta( $post_id, $storage, true );
+				}
+				return metadata_exists( 'post', $post_id, $key ) ? get_post_meta( $post_id, $key, true ) : null;
+			}
+		);
+	}
+
+	/**
+	 * Keep native edits separate from legacy counts, references and indexed children.
+	 *
+	 * @param int                 $post_id Target post.
+	 * @param array<string,mixed> $field Trusted definition.
+	 */
+	public function storage_key( int $post_id, array $field ): string {
+		$name = (string) ( $field['name'] ?? '' );
+		if ( ! in_array( $field['type'] ?? '', array( 'group', 'repeater' ), true ) ) {
+			return $name;
+		}
+		$key = '_alkamy_types_nested_' . $name;
+		if ( metadata_exists( 'post', $post_id, $key ) ) {
+			return $key;
+		}
+		$raw = get_post_meta( $post_id, $name, true );
+		if ( is_array( $raw ) ) {
+			return $name;
+		}
+		if ( metadata_exists( 'post', $post_id, $name ) || metadata_exists( 'post', $post_id, '_' . $name ) ) {
+			return $key;
+		}
+		foreach ( (array) ( $field['sub_fields'] ?? array() ) as $child ) {
+			if ( isset( $child['name'] ) && metadata_exists( 'post', $post_id, $name . '_' . $child['name'] ) ) {
+				return $key;
+			}
+		}
+		return $name;
 	}
 
 	/**
@@ -67,6 +108,26 @@ final class HistoricalFieldReader {
 		$key = $path . $name;
 		$raw = $fetch( $key );
 		if ( 'group' === $type || 'repeater' === $type ) {
+			if ( is_array( $raw ) ) {
+				if ( 'repeater' === $type && ( ! array_is_list( $raw ) || count( $raw ) > 10000 ) ) {
+					return false;
+				}
+				$items  = 'group' === $type ? array( $raw ) : $raw;
+				$result = array();
+				foreach ( $items as $item ) {
+					if ( ! is_array( $item ) ) {
+						return false;
+					}
+					$row = array();
+					foreach ( (array) ( $field['sub_fields'] ?? array() ) as $child ) {
+						if ( is_array( $child ) && ! empty( $child['name'] ) && ! in_array( $child['type'] ?? '', array( 'tab', 'message', 'password' ), true ) ) {
+							$row[ $child['name'] ] = $this->read( $child, static fn( string $key ) => $item[ $key ] ?? null );
+						}
+					}
+					$result[] = $row;
+				}
+				return 'group' === $type ? $result[0] : ( $result ? $result : false );
+			}
 			if ( 'repeater' === $type && ( ! is_numeric( $raw ) || (int) $raw < 1 ) ) {
 				return false;
 			}
@@ -87,6 +148,9 @@ final class HistoricalFieldReader {
 				$rows[] = $row;
 			}
 			return 'group' === $type ? $rows[0] : $rows;
+		}
+		if ( $this->raw_values ) {
+			return $raw;
 		}
 		$format = (string) ( $field['return_format'] ?? '' );
 		if ( in_array( $type, array( 'true_false', 'toggle' ), true ) ) {
