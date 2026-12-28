@@ -100,6 +100,24 @@ export function OptionsEditorScreen( { boot }: { boot: BootConfig } ) {
 					) : (
 						<div className="alkamy-ct-form-grid">
 							{ ( payload?.fields ?? [] ).map( ( f ) => {
+								if ( f.type === 'tab' || f.type === 'message' ) {
+									return <div key={ f.name } className="alkamy-ct-form-grid--full"><h3>{ f.label }</h3>{ f.message && <p>{ f.message }</p> }</div>;
+								}
+								if ( ! ( f.conditional_logic ?? [] ).every( ( rule ) => {
+									const raw = values[ rule.field ] ?? '';
+									const actual = typeof raw === 'boolean' ? String( Number( raw ) ) : String( raw );
+									switch ( rule.operator ) {
+										case 'not_equals': return actual !== rule.value;
+										case 'gt': return actual !== '' && Number( actual ) > Number( rule.value );
+										case 'lt': return actual !== '' && Number( actual ) < Number( rule.value );
+										case 'empty': return ! actual || actual === '0';
+										case 'not_empty': return !! actual && actual !== '0';
+										case 'contains': return !! rule.value && actual.toLowerCase().includes( rule.value.toLowerCase() );
+										default: return actual === rule.value;
+									}
+								} ) ) {
+									return null;
+								}
 								const val = values[ f.name ] ?? f.default_value ?? '';
 								if ( f.type === 'toggle' ) {
 									return (

@@ -110,6 +110,8 @@ export interface FieldDefinition {
 	placeholder?: string;
 	default_value?: string;
 	required?: boolean;
+	message?: string;
+	return_format?: string;
 	show_in_rest?: boolean;
 	allow_in_bindings?: boolean;
 	show_in_dataview?: boolean;

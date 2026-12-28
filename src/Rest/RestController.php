@@ -635,7 +635,7 @@ final class RestController extends WP_REST_Controller {
 
 		foreach ( $fields as $field ) {
 			$name = (string) $field['name'];
-			if ( ! array_key_exists( $name, $incoming ) ) {
+			if ( in_array( $field['type'], array( 'tab', 'message' ), true ) || ! $this->sanitizer->evaluate_conditional_logic( $field, $incoming + $clean ) || ! array_key_exists( $name, $incoming ) ) {
 				continue;
 			}
 			$sanitized = $this->sanitizer->sanitize_value( $field, $incoming[ $name ] );

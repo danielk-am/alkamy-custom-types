@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.0
+
+* Import SCF settings pages, layout controls, map coordinates and sibling conditions with review safeguards.
+
 ## 2.0.0 — 2026-12-28
 
 - **Breaking architectural change:** Decoupled the embedded Forms module (`FormService`, `FormRenderer`, `FormsScreen`, `FormEditorScreen`, `blocks/custom-form`, frontend form bundle, and `/forms` & `/entries` REST routes) into the standalone **Alkamy Forms** plugin so `[alkamy_form]`, `alkamy/form`, and `alkamy/custom-form` have zero collisions.

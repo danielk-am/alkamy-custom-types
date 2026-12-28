@@ -219,6 +219,24 @@ final class FieldSanitizer {
 				'bindable' => false,
 			),
 			array(
+				'type'     => 'tab',
+				'label'    => 'Section heading',
+				'category' => 'Layout',
+				'bindable' => false,
+			),
+			array(
+				'type'     => 'message',
+				'label'    => 'Instructions',
+				'category' => 'Layout',
+				'bindable' => false,
+			),
+			array(
+				'type'     => 'google_map',
+				'label'    => 'Map coordinates',
+				'category' => 'Content',
+				'bindable' => false,
+			),
+			array(
 				'type'     => 'flexible_content',
 				'label'    => 'Flexible Content',
 				'category' => 'Layout',
@@ -324,6 +342,8 @@ final class FieldSanitizer {
 				'choices'           => $choices,
 				'sub_fields'        => $sub_fields,
 				'conditional_logic' => $conditional,
+				'message'           => sanitize_textarea_field( (string) ( $raw['message'] ?? '' ) ),
+				'return_format'     => sanitize_text_field( (string) ( $raw['return_format'] ?? '' ) ),
 			);
 		}
 
@@ -359,6 +379,18 @@ final class FieldSanitizer {
 		}
 
 		switch ( $type ) {
+			case 'tab':
+			case 'message':
+				return new \WP_Error( 'alkamy_layout', __( 'Layout controls cannot store data.', 'alkamy-custom-types' ) );
+			case 'google_map':
+				if ( ! is_array( $value ) || ! is_numeric( $value['lat'] ?? null ) || ! is_numeric( $value['lng'] ?? null ) || abs( (float) $value['lat'] ) > 90 || abs( (float) $value['lng'] ) > 180 ) {
+					return new \WP_Error( 'alkamy_coordinates', __( 'Enter valid latitude and longitude.', 'alkamy-custom-types' ) );
+				}
+				return array(
+					'lat'     => (float) $value['lat'],
+					'lng'     => (float) $value['lng'],
+					'address' => sanitize_text_field( (string) ( $value['address'] ?? '' ) ),
+				);
 			case 'textarea':
 			case 'code':
 				$clean = sanitize_textarea_field( (string) $value );
@@ -479,6 +511,9 @@ final class FieldSanitizer {
 				$sub_fields = is_array( $field['sub_fields'] ?? null ) ? $field['sub_fields'] : array();
 				$out        = array();
 				foreach ( $sub_fields as $sub ) {
+					if ( in_array( $sub['type'], array( 'tab', 'message' ), true ) ) {
+						continue;
+					}
 					$sub_name = (string) $sub['name'];
 					$res      = $this->sanitize_value( $sub, $arr[ $sub_name ] ?? '' );
 					if ( is_wp_error( $res ) ) {
@@ -502,6 +537,9 @@ final class FieldSanitizer {
 						$clean_row['_layout'] = sanitize_key( (string) $row['_layout'] );
 					}
 					foreach ( $sub_fields as $sub ) {
+						if ( in_array( $sub['type'], array( 'tab', 'message' ), true ) ) {
+							continue;
+						}
 						$sub_name = (string) $sub['name'];
 						if ( ! array_key_exists( $sub_name, $row ) && 'flexible_content' === $type ) {
 							continue;

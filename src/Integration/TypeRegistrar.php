@@ -189,6 +189,14 @@ final class TypeRegistrar {
 			$param    = sanitize_key( (string) ( $rule['param'] ?? '' ) );
 			$operator = (string) ( $rule['operator'] ?? '==' );
 			$value    = sanitize_key( (string) ( $rule['value'] ?? '' ) );
+			if ( 'post_category' === $param && 'post_type' === $kind && 'post' === $slug && function_exists( 'has_category' ) ) {
+				$post_id = get_the_ID();
+				$term    = preg_replace( '/^category:/', '', (string) ( $rule['value'] ?? '' ) );
+				if ( $post_id && $term && has_category( $term, $post_id ) === ( '!=' !== $operator ) ) {
+					return true;
+				}
+				continue;
+			}
 			if ( $param !== $kind ) {
 				continue;
 			}
@@ -559,8 +567,22 @@ final class TypeRegistrar {
 			$name  = (string) ( $field['name'] ?? '' );
 			$label = (string) ( $field['label'] ?? $name );
 			$type  = (string) ( $field['type'] ?? 'text' );
-			$val   = get_post_meta( $post->ID, $name, true );
-			$id    = 'alkamy_field_' . sanitize_html_class( $name );
+			if ( 'tab' === $type || 'message' === $type ) {
+				echo '<h3>' . esc_html( $label ) . '</h3><p>' . esc_html( (string) ( $field['message'] ?? '' ) ) . '</p>';
+				continue;
+			}
+			$val = get_post_meta( $post->ID, $name, true );
+			if ( 'google_map' === $type ) {
+				foreach ( array(
+					'address' => __( 'Address', 'alkamy-custom-types' ),
+					'lat'     => __( 'Latitude', 'alkamy-custom-types' ),
+					'lng'     => __( 'Longitude', 'alkamy-custom-types' ),
+				) as $part => $caption ) {
+					echo '<label>' . esc_html( $label . ' — ' . $caption ) . '<input class="widefat" name="alkamy_fields[' . esc_attr( $name ) . '][' . esc_attr( $part ) . ']" value="' . esc_attr( (string) ( $val[ $part ] ?? '' ) ) . '"></label>';
+				}
+				continue;
+			}
+			$id = 'alkamy_field_' . sanitize_html_class( $name );
 
 			echo '<div>';
 			echo '<label for="' . esc_attr( $id ) . '" style="display:block;font-weight:600;margin-bottom:4px;">' . esc_html( $label ) . '</label>';
@@ -635,6 +657,9 @@ final class TypeRegistrar {
 
 		foreach ( $fields as $field ) {
 			$name = (string) $field['name'];
+			if ( in_array( $field['type'], array( 'message', 'tab' ), true ) || ! $this->sanitizer->evaluate_conditional_logic( $field, $raw_scalar ) ) {
+				continue;
+			}
 			if ( array_key_exists( $name, $raw_json ) ) {
 				$decoded = json_decode( (string) $raw_json[ $name ], true );
 				$val     = is_array( $decoded ) ? $decoded : array();
@@ -649,6 +674,9 @@ final class TypeRegistrar {
 				continue;
 			}
 
+			if ( 'google_map' === $field['type'] && is_array( $clean ) ) {
+				$clean += (array) get_post_meta( $post_id, $name, true );
+			}
 			update_post_meta( $post_id, $name, $clean );
 
 			if ( 'relationship' === $field['type'] && is_array( $clean ) ) {

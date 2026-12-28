@@ -185,6 +185,81 @@ final class CoreEngineTest extends TestCase {
 		$this->assertFalse( $updated['enable_classic_column_bridge'] );
 	}
 
+	public function test_scf_import_preserves_values_and_visibility(): void {
+		$GLOBALS['wpdb'] = $this->create_in_memory_wpdb();
+		$repo            = new SchemaRepository();
+		$sanitizer       = new FieldSanitizer();
+		$service         = new BlueprintService( $repo, new DynamicTableManager( $repo ), $sanitizer );
+		$page            = array(
+			'key'        => 'ui_options_page_demo',
+			'menu_slug'  => 'demo',
+			'page_title' => 'Demo',
+		);
+		$group           = array(
+			'key'    => 'group_demo',
+			'fields' => array(
+				array(
+					'type' => 'tab',
+					'key'  => 'field_section',
+				),
+				array(
+					'type'       => 'group',
+					'name'       => 'settings',
+					'sub_fields' => array(
+						array(
+							'type' => 'true_false',
+							'name' => 'enabled',
+							'key'  => 'field_flag',
+						),
+						array(
+							'type'              => 'image',
+							'name'              => 'image',
+							'return_format'     => 'id',
+							'conditional_logic' => array(
+								array(
+									array(
+										'field'    => 'field_flag',
+										'operator' => '==',
+										'value'    => '1',
+									),
+								),
+							),
+						),
+					),
+				),
+			),
+		);
+		$result          = $service->import_acf_json( array( $page, $group ) );
+		$this->assertSame( 1, $result['options_pages'] );
+		$record = $repo->find_by_slug( 'options_pages', 'demo' );
+		$repo->update( 'options_pages', $record['id'], array( 'values' => array( 'keep' => 42 ) ) );
+		$service->import_acf_json( $page );
+		$this->assertSame( 42, $repo->find_by_slug( 'options_pages', 'demo' )['values']['keep'] );
+		$fields = $repo->find_by_slug( 'field_groups', 'group_demo' )['fields'];
+		$this->assertSame( 'tab', $fields[0]['type'] );
+		$image = $fields[1]['sub_fields'][1];
+		$this->assertSame( 'id', $image['return_format'] );
+		$this->assertFalse( $sanitizer->evaluate_conditional_logic( $image, array( 'enabled' => false ) ) );
+		$this->assertTrue( $sanitizer->evaluate_conditional_logic( $image, array( 'enabled' => true ) ) );
+		$group['key'] = 'group_bad';
+		$group['fields'][0]['type'] = 'unsupported';
+		$this->assertInstanceOf( \WP_Error::class, $service->import_acf_json( $group ) );
+		$this->assertSame( $fields, $repo->find_by_slug( 'field_groups', 'group_demo' )['fields'] );
+		$this->assertInstanceOf(
+			\WP_Error::class,
+			$sanitizer->sanitize_value(
+				array(
+					'type' => 'google_map',
+					'name' => 'map',
+				),
+				array(
+					'lat' => 91,
+					'lng' => 1,
+				)
+			)
+		);
+	}
+
 	public function test_blueprint_export_omits_forms_and_legacy_blueprint_import_ignores_forms_key(): void {
 		$mock_wpdb        = $this->create_in_memory_wpdb();
 		$GLOBALS['wpdb']  = $mock_wpdb;
