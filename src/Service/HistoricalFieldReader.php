@@ -1,0 +1,128 @@
+<?php
+/**
+ * Read legacy field values from trusted, server-side definitions.
+ *
+ * @package Alkamy\CustomTypes
+ */
+
+declare(strict_types=1);
+
+namespace Alkamy\CustomTypes\Service;
+
+/**
+ * Does not register field providers or modify source data.
+ * Callers must authorise access to the object and select a trusted field.
+ */
+final class HistoricalFieldReader {
+	/**
+	 * Read existing post metadata, including flattened repeater keys.
+	 *
+	 * @param int                 $post_id Source post.
+	 * @param array<string,mixed> $field Field definition.
+	 * @return mixed
+	 */
+	public function post( int $post_id, array $field ) {
+		if ( $post_id <= 0 ) {
+			return null;
+		}
+		return $this->read( $field, static fn( string $key ) => metadata_exists( 'post', $post_id, $key ) ? get_post_meta( $post_id, $key, true ) : null );
+	}
+
+	/**
+	 * Read a known settings storage prefix. Never pass request data as a prefix or definition.
+	 *
+	 * @param string              $prefix Storage namespace without trailing underscore.
+	 * @param array<string,mixed> $field Field definition.
+	 * @return mixed
+	 */
+	public function option( string $prefix, array $field ) {
+		if ( '' === $prefix || sanitize_key( $prefix ) !== $prefix ) {
+			return null;
+		}
+		return $this->read( $field, static fn( string $key ) => get_option( $prefix . '_' . $key, null ) );
+	}
+
+	/**
+	 * Reassemble flattened records using field names, never field labels.
+	 *
+	 * @param array<string,mixed>    $field Original export or imported definition.
+	 * @param callable(string):mixed $fetch Authorised raw value reader.
+	 * @param string                 $path Parent storage path.
+	 * @throws \LengthException When the stored row count exceeds the migration limit.
+	 * @return mixed
+	 */
+	public function read( array $field, callable $fetch, string $path = '' ) {
+		$name = (string) ( $field['name'] ?? '' );
+		$type = (string) ( $field['type'] ?? '' );
+		if ( ! preg_match( '/^[a-zA-Z0-9_-]+$/D', $name ) || in_array( $type, array( 'tab', 'message', 'password' ), true ) ) {
+			return null;
+		}
+		$key = $path . $name;
+		$raw = $fetch( $key );
+		if ( 'group' === $type || 'repeater' === $type ) {
+			if ( 'repeater' === $type && ( ! is_numeric( $raw ) || (int) $raw < 1 ) ) {
+				return false;
+			}
+			$count = 'group' === $type ? 1 : (int) $raw;
+			if ( $count > 10000 ) {
+				throw new \LengthException( esc_html__( 'Review the stored repeater row count before migration.', 'alkamy-custom-types' ) );
+			}
+			$rows = array();
+			for ( $i = 0; $i < $count; ++$i ) {
+				$prefix = $key . '_' . ( 'group' === $type ? '' : $i . '_' );
+				$row    = array();
+				foreach ( (array) ( $field['sub_fields'] ?? array() ) as $child ) {
+					if ( ! is_array( $child ) || empty( $child['name'] ) || in_array( $child['type'] ?? '', array( 'tab', 'message', 'password' ), true ) ) {
+						continue;
+					}
+					$row[ $child['name'] ] = $this->read( $child, $fetch, $prefix );
+				}
+				$rows[] = $row;
+			}
+			return 'group' === $type ? $rows[0] : $rows;
+		}
+		$format = (string) ( $field['return_format'] ?? '' );
+		if ( in_array( $type, array( 'true_false', 'toggle' ), true ) ) {
+			return (bool) $raw;
+		}
+		if ( null === $raw || '' === $raw || false === $raw ) {
+			return $raw;
+		}
+		if ( in_array( $type, array( 'date_picker', 'date', 'date_time_picker', 'datetime' ), true ) && '' !== $format ) {
+			$pattern = in_array( $type, array( 'date_picker', 'date' ), true ) ? 'Ymd' : 'Y-m-d H:i:s';
+			$date    = \DateTimeImmutable::createFromFormat( '!' . $pattern, (string) $raw );
+			return $date && $date->format( $pattern ) === (string) $raw ? $date->format( $format ) : $raw;
+		}
+		if ( in_array( $type, array( 'select', 'multi_select', 'radio', 'checkbox' ), true ) && in_array( $format, array( 'label', 'array' ), true ) ) {
+			$resolve = static function ( $value ) use ( $field, $format ) {
+				$label = $field['choices'][ $value ] ?? $value;
+				return 'label' === $format ? $label : array(
+					'value' => $value,
+					'label' => $label,
+				);
+			};
+			return is_array( $raw ) ? array_map( $resolve, $raw ) : $resolve( $raw );
+		}
+		if ( in_array( $type, array( 'taxonomy', 'taxonomy_term', 'post_object', 'relationship', 'image', 'gallery', 'file' ), true ) ) {
+			$resolve = static function ( $value ) use ( $type, $format ) {
+				$id = (int) $value;
+				if ( $id <= 0 ) {
+					return false;
+				}
+				if ( 'object' === $format ) {
+					return in_array( $type, array( 'taxonomy', 'taxonomy_term' ), true ) ? get_term( $id ) : get_post( $id );
+				}
+				if ( 'url' === $format ) {
+					return wp_get_attachment_url( $id );
+				}
+				if ( 'array' === $format ) {
+					$media = wp_prepare_attachment_for_js( $id );
+					return $media ? array( 'ID' => $id ) + $media : false;
+				}
+				return $id;
+			};
+			return is_array( $raw ) ? array_map( $resolve, $raw ) : $resolve( $raw );
+		}
+		return $raw;
+	}
+}

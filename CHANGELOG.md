@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.2.0
+
+* Add a read-only PHP reader for historical field values and nested options.
+
 ## 2.1.0
 
 * Import SCF settings pages, layout controls, map coordinates and sibling conditions with review safeguards.

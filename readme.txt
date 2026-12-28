@@ -4,7 +4,7 @@ Tags: custom-post-types, custom-fields, custom-tables, options-pages, admin-view
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 2.1.0
+Stable tag: 2.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -32,6 +32,10 @@ Alkamy Custom Types brings custom post types, taxonomies, custom fields, custom 
 3. Open **Custom Types** in WordPress admin to install a starter blueprint, import ACF or SCF JSON, or create your own post types, fields, custom tables, admin views, and options pages.
 
 == Upgrade Notice ==
+
+= 2.2.0 =
+
+* Add a read-only PHP reader for historical field values and nested options.
 
 = 2.1.0 =
 
