@@ -294,7 +294,7 @@ final class FieldSanitizer {
 			$choices = array();
 			if ( ! empty( $raw['choices'] ) && is_array( $raw['choices'] ) ) {
 				foreach ( $raw['choices'] as $k => $v ) {
-					$ck = sanitize_text_field( is_int( $k ) ? (string) $v : (string) $k );
+					$ck = sanitize_text_field( is_int( $k ) && empty( $raw['preserve_choice_keys'] ) ? (string) $v : (string) $k );
 					$cv = sanitize_text_field( (string) $v );
 					if ( '' !== $ck ) {
 						$choices[ $ck ] = '' !== $cv ? $cv : $ck;
@@ -322,28 +322,29 @@ final class FieldSanitizer {
 			}
 
 			$out[] = array(
-				'key'               => $key,
-				'name'              => $name,
-				'label'             => sanitize_text_field( (string) ( $raw['label'] ?? ucwords( str_replace( '_', ' ', $name ) ) ) ),
-				'type'              => $type,
-				'instructions'      => sanitize_text_field( (string) ( $raw['instructions'] ?? '' ) ),
-				'placeholder'       => sanitize_text_field( (string) ( $raw['placeholder'] ?? '' ) ),
-				'default_value'     => is_scalar( $raw['default_value'] ?? null ) ? sanitize_text_field( (string) $raw['default_value'] ) : '',
-				'required'          => ! empty( $raw['required'] ),
-				'show_in_rest'      => array_key_exists( 'show_in_rest', $raw ) ? (bool) $raw['show_in_rest'] : true,
-				'allow_in_bindings' => ! empty( $raw['allow_in_bindings'] ) && in_array( $type, self::BINDABLE_TYPES, true ),
-				'show_in_dataview'  => array_key_exists( 'show_in_dataview', $raw ) ? (bool) $raw['show_in_dataview'] : in_array( $type, self::BINDABLE_TYPES, true ),
-				'bidirectional'     => ! empty( $raw['bidirectional'] ) && 'relationship' === $type,
-				'target_post_type'  => sanitize_key( (string) ( $raw['target_post_type'] ?? 'post' ) ),
-				'target_taxonomy'   => sanitize_key( (string) ( $raw['target_taxonomy'] ?? 'category' ) ),
-				'min'               => isset( $raw['min'] ) && '' !== (string) $raw['min'] ? (float) $raw['min'] : null,
-				'max'               => isset( $raw['max'] ) && '' !== (string) $raw['max'] ? (float) $raw['max'] : null,
-				'maxlength'         => isset( $raw['maxlength'] ) && '' !== (string) $raw['maxlength'] ? (int) $raw['maxlength'] : null,
-				'choices'           => $choices,
-				'sub_fields'        => $sub_fields,
-				'conditional_logic' => $conditional,
-				'message'           => sanitize_textarea_field( (string) ( $raw['message'] ?? '' ) ),
-				'return_format'     => sanitize_text_field( (string) ( $raw['return_format'] ?? '' ) ),
+				'key'                  => $key,
+				'name'                 => $name,
+				'label'                => sanitize_text_field( (string) ( $raw['label'] ?? ucwords( str_replace( '_', ' ', $name ) ) ) ),
+				'type'                 => $type,
+				'instructions'         => sanitize_text_field( (string) ( $raw['instructions'] ?? '' ) ),
+				'placeholder'          => sanitize_text_field( (string) ( $raw['placeholder'] ?? '' ) ),
+				'default_value'        => is_scalar( $raw['default_value'] ?? null ) ? sanitize_text_field( (string) $raw['default_value'] ) : '',
+				'required'             => ! empty( $raw['required'] ),
+				'show_in_rest'         => array_key_exists( 'show_in_rest', $raw ) ? (bool) $raw['show_in_rest'] : true,
+				'allow_in_bindings'    => ! empty( $raw['allow_in_bindings'] ) && in_array( $type, self::BINDABLE_TYPES, true ),
+				'show_in_dataview'     => array_key_exists( 'show_in_dataview', $raw ) ? (bool) $raw['show_in_dataview'] : in_array( $type, self::BINDABLE_TYPES, true ),
+				'bidirectional'        => ! empty( $raw['bidirectional'] ) && 'relationship' === $type,
+				'target_post_type'     => sanitize_key( (string) ( $raw['target_post_type'] ?? 'post' ) ),
+				'target_taxonomy'      => sanitize_key( (string) ( $raw['target_taxonomy'] ?? 'category' ) ),
+				'min'                  => isset( $raw['min'] ) && '' !== (string) $raw['min'] ? (float) $raw['min'] : null,
+				'max'                  => isset( $raw['max'] ) && '' !== (string) $raw['max'] ? (float) $raw['max'] : null,
+				'maxlength'            => isset( $raw['maxlength'] ) && '' !== (string) $raw['maxlength'] ? (int) $raw['maxlength'] : null,
+				'choices'              => $choices,
+				'preserve_choice_keys' => ! empty( $raw['preserve_choice_keys'] ),
+				'sub_fields'           => $sub_fields,
+				'conditional_logic'    => $conditional,
+				'message'              => sanitize_textarea_field( (string) ( $raw['message'] ?? '' ) ),
+				'return_format'        => sanitize_text_field( (string) ( $raw['return_format'] ?? '' ) ),
 			);
 		}
 
