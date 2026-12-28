@@ -11,12 +11,12 @@ namespace Alkamy\CustomTypes\Tests\Adversarial;
 
 use Alkamy\CustomTypes\Database\DynamicTableManager;
 use Alkamy\CustomTypes\DataStore\SchemaRepository;
+use Alkamy\CustomTypes\Integration\FormsBridge;
 use Alkamy\CustomTypes\Integration\TypeRegistrar;
 use Alkamy\CustomTypes\Rest\RestController;
 use Alkamy\CustomTypes\Security\Capabilities;
 use Alkamy\CustomTypes\Service\BlueprintService;
 use Alkamy\CustomTypes\Service\FieldSanitizer;
-use Alkamy\CustomTypes\Service\FormService;
 use Alkamy\CustomTypes\Service\RecordsService;
 use Alkamy\CustomTypes\Service\RelationService;
 use Alkamy\CustomTypes\Service\SettingsService;
@@ -38,8 +38,7 @@ final class SecurityContractTest extends TestCase {
 		$registrar  = new TypeRegistrar( $repo, $sanitizer, $relations, $settings );
 		$records    = new RecordsService( $repo, $dtm, $registrar, $sanitizer, $relations );
 		$blueprints = new BlueprintService( $repo, $dtm, $sanitizer );
-		$forms      = new FormService( $repo, $records, $dtm, $sanitizer );
-		$this->rest = new RestController( $repo, $dtm, $registrar, $records, $blueprints, $forms, $sanitizer, $settings );
+		$this->rest = new RestController( $repo, $dtm, $registrar, $records, $blueprints, $sanitizer, $settings );
 	}
 
 	public function test_unauthenticated_rest_access_returns_401(): void {
@@ -67,7 +66,7 @@ final class SecurityContractTest extends TestCase {
 
 	public function test_sql_injection_payloads_in_table_and_column_identifiers_are_neutralized(): void {
 		$dtm   = new DynamicTableManager( new SchemaRepository() );
-		$clean = $dtm->sanitize_identifier( "leads; DROP TABLE wp_users; --", 32 );
+		$clean = $dtm->sanitize_identifier( 'leads; DROP TABLE wp_users; --', 32 );
 		$this->assertSame( 'leads_drop_table_wp_users', $clean );
 		$this->assertMatchesRegularExpression( '/^[a-z][a-z0-9_]*$/', $clean );
 	}
@@ -78,23 +77,21 @@ final class SecurityContractTest extends TestCase {
 		$this->assertFalse( $dtm->table_exists( 'wp_options' ) );
 	}
 
-	public function test_inactive_and_logged_in_only_forms_reject_public_visitors(): void {
-		$repo    = new SchemaRepository();
-		$dtm     = new DynamicTableManager( $repo );
-		$san     = new FieldSanitizer();
-		$rel     = new RelationService();
-		$set     = new SettingsService();
-		$reg     = new TypeRegistrar( $repo, $san, $rel, $set );
-		$records = new RecordsService( $repo, $dtm, $reg, $san, $rel );
-		$forms   = new FormService( $repo, $records, $dtm, $san );
+	public function test_forms_bridge_rejects_unknown_or_injected_custom_table_slug(): void {
+		$repo   = new SchemaRepository();
+		$dtm    = new DynamicTableManager( $repo );
+		$bridge = new FormsBridge( $repo, $dtm );
 
-		$paused = $forms->check_access( array( 'status' => 'paused', 'restrictions' => array( 'access' => 'everyone' ) ) );
-		$this->assertTrue( is_wp_error( $paused ) );
-		$this->assertSame( 403, $paused->get_error_data()['status'] );
+		$bridge->handle_dispatch_custom_table(
+			'users; DROP TABLE wp_users; --',
+			array( 'full_name' => 'Attacker' ),
+			array(),
+			99
+		);
 
-		$login_req = $forms->check_access( array( 'status' => 'active', 'restrictions' => array( 'access' => 'logged_in' ) ) );
-		$this->assertTrue( is_wp_error( $login_req ) );
-		$this->assertSame( 401, $login_req->get_error_data()['status'] );
+		$res = $bridge->get_last_dispatch_result( 99 );
+		$this->assertTrue( is_wp_error( $res ) );
+		$this->assertSame( 'alkamy_table_not_found', $res->get_error_code() );
 	}
 
 	public function test_acf_importer_rejects_unrecognized_json(): void {

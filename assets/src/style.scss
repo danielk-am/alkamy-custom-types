@@ -179,10 +179,10 @@ body.alkamy-custom-types-screen {
 	padding: 0;
 }
 
-/* Overview stat cards — deterministic 4-column desktop grid */
+/* Overview stat cards — balanced 3-column desktop grid (6 items = 3×2) */
 .alkamy-ct-stats-grid {
 	display: grid;
-	grid-template-columns: repeat(4, minmax(0, 1fr));
+	grid-template-columns: repeat(3, minmax(0, 1fr));
 	gap: 12px;
 	margin-bottom: 24px;
 }
@@ -698,17 +698,15 @@ button.alkamy-ct-field-item__summary {
 	min-width: 0;
 }
 
-/* Live visual preview frames (Forms, SQL DDL, Admin View table preview) */
-.alkamy-ct-preview-card,
-.alkamy-ct-embed-card {
+/* Live visual preview frames (SQL DDL, Admin View table preview) */
+.alkamy-ct-preview-card {
 	border: 1px solid var(--wpds-color-stroke-surface-neutral, #dbdbdb);
 	border-radius: var(--wpds-border-radius-lg, 8px);
 	background: var(--wpds-color-background-surface-neutral-strong, #ffffff);
 	padding: 16px;
 }
 
-.alkamy-ct-preview-card__header,
-.alkamy-ct-embed-card__row {
+.alkamy-ct-preview-card__header {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -723,119 +721,6 @@ button.alkamy-ct-field-item__summary {
 	letter-spacing: 0.04em;
 	text-transform: uppercase;
 	color: var(--wpds-color-foreground-content-neutral-weak, #6e6e6e);
-}
-
-.alkamy-ct-preview-form {
-	display: grid;
-	gap: 14px;
-}
-
-.alkamy-ct-preview-form__title {
-	margin: 0;
-	font-size: 16px;
-	font-weight: 600;
-}
-
-.alkamy-ct-preview-form__desc {
-	margin: -6px 0 0;
-	font-size: 13px;
-	color: var(--wpds-color-foreground-content-neutral-weak, #6e6e6e);
-}
-
-.alkamy-ct-preview-grid {
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: 12px;
-}
-
-.alkamy-ct-preview-field {
-	display: grid;
-	gap: 5px;
-}
-
-.alkamy-ct-preview-field--full {
-	grid-column: 1 / -1;
-}
-
-.alkamy-ct-preview-field--half {
-	grid-column: span 1;
-}
-
-.alkamy-ct-preview-field label {
-	font-size: 12px;
-	font-weight: 600;
-	color: var(--wpds-color-foreground-content-neutral, #1e1e1e);
-}
-
-.alkamy-ct-preview-field input[type="text"],
-.alkamy-ct-preview-field input[type="email"],
-.alkamy-ct-preview-field input[type="url"],
-.alkamy-ct-preview-field input[type="number"],
-.alkamy-ct-preview-field input[type="date"],
-.alkamy-ct-preview-field select,
-.alkamy-ct-preview-field textarea {
-	width: 100%;
-	padding: 7px 10px;
-	border: 1px solid var(--wpds-color-stroke-surface-neutral, #dbdbdb);
-	border-radius: var(--wpds-border-radius-md, 4px);
-	background: var(--wpds-color-background-surface-neutral-strong, #ffffff);
-	font-size: 13px;
-	box-sizing: border-box;
-}
-
-.alkamy-ct-preview-field small {
-	font-size: 11px;
-	color: var(--wpds-color-foreground-content-neutral-weak, #6e6e6e);
-}
-
-.alkamy-ct-preview-checkbox {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	font-weight: 400 !important;
-}
-
-.alkamy-ct-preview-empty {
-	padding: 18px;
-	border: 1px dashed var(--wpds-color-stroke-surface-neutral, #dbdbdb);
-	border-radius: var(--wpds-border-radius-md, 4px);
-	font-size: 12px;
-	color: var(--wpds-color-foreground-content-neutral-weak, #6e6e6e);
-	text-align: center;
-}
-
-.alkamy-ct-preview-submit {
-	justify-self: start;
-	padding: 8px 16px;
-	border: 0;
-	border-radius: var(--wpds-border-radius-md, 4px);
-	background: var(--wpds-color-foreground-content-neutral, #1e1e1e);
-	color: var(--wpds-color-background-surface-neutral-strong, #ffffff);
-	font-size: 13px;
-	font-weight: 600;
-	cursor: pointer;
-}
-
-.alkamy-ct-preview-success {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 8px;
-	padding: 10px 12px;
-	border-radius: var(--wpds-border-radius-md, 4px);
-	background: #e7f6ec;
-	color: #116329;
-	font-size: 12px;
-}
-
-.alkamy-ct-preview-reset {
-	appearance: none;
-	border: 0;
-	background: transparent;
-	color: inherit;
-	text-decoration: underline;
-	font-size: 11px;
-	cursor: pointer;
 }
 
 /* Progressive-disclosure Advanced Settings panels & editor helpers */
@@ -1050,9 +935,7 @@ button.alkamy-ct-field-item__summary {
 button.alkamy-ct-field-item__summary:focus-visible,
 .alkamy-ct-stat-card:focus-visible,
 .alkamy-ct-breadcrumbs a:focus-visible,
-.alkamy-ct-row-title-link:focus-visible,
-.alkamy-ct-preview-submit:focus-visible,
-.alkamy-ct-preview-reset:focus-visible {
+.alkamy-ct-row-title-link:focus-visible {
 	outline: var(--wpds-border-width-focus, 2px) solid var(--wpds-color-stroke-focus, #3858e9);
 	outline-offset: 2px;
 	border-radius: var(--wpds-border-radius-sm, 2px);

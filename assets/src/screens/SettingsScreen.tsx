@@ -20,7 +20,6 @@ const IMPORT_KEY_LABELS: Record<string, string> = {
 	tables: __( 'Custom Tables', 'alkamy-custom-types' ),
 	views: __( 'Admin Views', 'alkamy-custom-types' ),
 	options_pages: __( 'Options Pages', 'alkamy-custom-types' ),
-	forms: __( 'Forms', 'alkamy-custom-types' ),
 };
 
 export function SettingsScreen( { boot }: { boot: BootConfig } ) {
@@ -259,7 +258,7 @@ export function SettingsScreen( { boot }: { boot: BootConfig } ) {
 							<ToggleControl
 								__nextHasNoMarginBottom
 								label={ __( 'Remove all plugin data when uninstalled', 'alkamy-custom-types' ) }
-								help={ __( 'Permanently deletes custom tables, fields, forms, and settings when the plugin is deleted.', 'alkamy-custom-types' ) }
+								help={ __( 'Permanently deletes custom tables, fields, admin views, and settings when the plugin is deleted.', 'alkamy-custom-types' ) }
 								checked={ settings.delete_data_on_uninstall }
 								onChange={ ( v ) => setSettings( { ...settings, delete_data_on_uninstall: v } ) }
 							/>

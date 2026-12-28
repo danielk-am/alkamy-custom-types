@@ -10,14 +10,20 @@ declare(strict_types=1);
 if ( ! defined( 'ABSPATH' ) ) {
 	define( 'ABSPATH', '/tmp/wp/' );
 }
+if ( ! defined( 'ARRAY_A' ) ) {
+	define( 'ARRAY_A', 'ARRAY_A' );
+}
+if ( ! defined( 'OBJECT' ) ) {
+	define( 'OBJECT', 'OBJECT' );
+}
 if ( ! defined( 'HOUR_IN_SECONDS' ) ) {
 	define( 'HOUR_IN_SECONDS', 3600 );
 }
 if ( ! defined( 'ALKAMY_CUSTOM_TYPES_VERSION' ) ) {
-	define( 'ALKAMY_CUSTOM_TYPES_VERSION', '1.0.0' );
+	define( 'ALKAMY_CUSTOM_TYPES_VERSION', '2.0.0' );
 }
 if ( ! defined( 'ALKAMY_CUSTOM_TYPES_DB_VERSION' ) ) {
-	define( 'ALKAMY_CUSTOM_TYPES_DB_VERSION', '1.0.0' );
+	define( 'ALKAMY_CUSTOM_TYPES_DB_VERSION', '2.0.0' );
 }
 if ( ! defined( 'ALKAMY_CUSTOM_TYPES_DIR' ) ) {
 	define( 'ALKAMY_CUSTOM_TYPES_DIR', dirname( __DIR__, 2 ) . '/' );
@@ -124,8 +130,10 @@ if ( ! class_exists( 'WP_REST_Server' ) ) {
 $GLOBALS['alkamy_test_options']   = array();
 $GLOBALS['alkamy_test_logged_in'] = false;
 $GLOBALS['alkamy_test_caps']      = array();
+$GLOBALS['alkamy_test_hooks']     = array();
 $GLOBALS['wpdb']                  = new class() {
 	public string $prefix = 'wp_';
+	public int $insert_id = 0;
 	public function get_charset_collate(): string {
 		return 'DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci';
 	}
@@ -143,6 +151,12 @@ $GLOBALS['wpdb']                  = new class() {
 	}
 	public function get_results( string $sql = '', string $output = 'OBJECT' ): array {
 		return array();
+	}
+	public function insert( string $table, array $data, array|string $format = '' ): int|false {
+		return 1;
+	}
+	public function update( string $table, array $data, array $where, array|string $format = '', array|string $where_format = '' ): int|false {
+		return 1;
 	}
 };
 
@@ -223,7 +237,46 @@ if ( ! function_exists( 'apply_filters' ) ) {
 	}
 }
 if ( ! function_exists( 'do_action' ) ) {
-	function do_action( string $hook, mixed ...$args ): void {}
+	function do_action( string $hook, mixed ...$args ): void {
+		$GLOBALS['alkamy_test_hooks']['actions_fired'][] = array(
+			'hook' => $hook,
+			'args' => $args,
+		);
+	}
+}
+if ( ! function_exists( 'add_filter' ) ) {
+	function add_filter( string $hook, callable $callback, int $priority = 10, int $accepted_args = 1 ): bool {
+		$GLOBALS['alkamy_test_hooks']['filters'][ $hook ][] = array(
+			'callback'      => $callback,
+			'priority'      => $priority,
+			'accepted_args' => $accepted_args,
+		);
+		return true;
+	}
+}
+if ( ! function_exists( 'add_action' ) ) {
+	function add_action( string $hook, callable $callback, int $priority = 10, int $accepted_args = 1 ): bool {
+		$GLOBALS['alkamy_test_hooks']['actions'][ $hook ][] = array(
+			'callback'      => $callback,
+			'priority'      => $priority,
+			'accepted_args' => $accepted_args,
+		);
+		return true;
+	}
+}
+if ( ! function_exists( 'get_current_user_id' ) ) {
+	function get_current_user_id(): int {
+		return 1;
+	}
+}
+if ( ! function_exists( 'dbDelta' ) ) {
+	/**
+	 * @param string|array<int, string> $queries SQL DDL.
+	 * @return array<string, string>
+	 */
+	function dbDelta( string|array $queries = '' ): array {
+		return array();
+	}
 }
 if ( ! function_exists( 'is_user_logged_in' ) ) {
 	function is_user_logged_in(): bool {

@@ -12,7 +12,10 @@ namespace Alkamy\CustomTypes\Database;
 use Alkamy\CustomTypes\Security\Capabilities;
 
 /**
- * Installs and upgrades the 9 Alkamy Custom Types HPOS-style custom tables.
+ * Installs and upgrades the 7 Alkamy Custom Types HPOS-style custom tables.
+ *
+ * Note: Legacy `alkamy_types_forms` and `alkamy_types_entries` tables from v1.x
+ * are intentionally never dropped on upgrade so standalone Alkamy Forms can migrate them safely.
  */
 final class SchemaManager {
 	/**
@@ -33,8 +36,6 @@ final class SchemaManager {
 			'options_pages' => 'alkamy_types_options_pages',
 			'tables'        => 'alkamy_types_tables',
 			'views'         => 'alkamy_types_views',
-			'forms'         => 'alkamy_types_forms',
-			'entries'       => 'alkamy_types_entries',
 			'relations'     => 'alkamy_types_relations',
 		);
 	}
@@ -220,45 +221,6 @@ final class SchemaManager {
 				PRIMARY KEY  (id),
 				UNIQUE KEY slug (slug),
 				KEY target_lookup (target_kind,target_slug,is_default)
-			) {$charset_collate};",
-
-			'forms'         => "CREATE TABLE {$prefix}alkamy_types_forms (
-				id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-				slug VARCHAR(64) NOT NULL,
-				title VARCHAR(191) NOT NULL DEFAULT '',
-				description TEXT NOT NULL,
-				status VARCHAR(16) NOT NULL DEFAULT 'active',
-				action_type VARCHAR(32) NOT NULL DEFAULT 'entry',
-				target_slug VARCHAR(64) NOT NULL DEFAULT '',
-				field_group_ids_json LONGTEXT NOT NULL,
-				restrictions_json LONGTEXT NOT NULL,
-				notifications_json LONGTEXT NOT NULL,
-				settings_json LONGTEXT NOT NULL,
-				submission_count BIGINT UNSIGNED NOT NULL DEFAULT 0,
-				created_gmt DATETIME NOT NULL DEFAULT '0000-00-00 00:00:00',
-				updated_gmt DATETIME NOT NULL DEFAULT '0000-00-00 00:00:00',
-				PRIMARY KEY  (id),
-				UNIQUE KEY slug (slug),
-				KEY status_action (status,action_type)
-			) {$charset_collate};",
-
-			'entries'       => "CREATE TABLE {$prefix}alkamy_types_entries (
-				id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-				form_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
-				form_slug VARCHAR(64) NOT NULL DEFAULT '',
-				status VARCHAR(16) NOT NULL DEFAULT 'new',
-				user_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
-				object_type VARCHAR(32) NOT NULL DEFAULT '',
-				object_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
-				payload_json LONGTEXT NOT NULL,
-				meta_json LONGTEXT NOT NULL,
-				ip_hash CHAR(64) NOT NULL DEFAULT '',
-				created_gmt DATETIME NOT NULL DEFAULT '0000-00-00 00:00:00',
-				updated_gmt DATETIME NOT NULL DEFAULT '0000-00-00 00:00:00',
-				PRIMARY KEY  (id),
-				KEY form_status_created (form_id,status,created_gmt),
-				KEY form_slug_created (form_slug,created_gmt),
-				KEY user_created (user_id,created_gmt)
 			) {$charset_collate};",
 
 			'relations'     => "CREATE TABLE {$prefix}alkamy_types_relations (

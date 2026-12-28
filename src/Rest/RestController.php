@@ -15,7 +15,6 @@ use Alkamy\CustomTypes\Integration\TypeRegistrar;
 use Alkamy\CustomTypes\Security\Capabilities;
 use Alkamy\CustomTypes\Service\BlueprintService;
 use Alkamy\CustomTypes\Service\FieldSanitizer;
-use Alkamy\CustomTypes\Service\FormService;
 use Alkamy\CustomTypes\Service\RecordsService;
 use Alkamy\CustomTypes\Service\SettingsService;
 use WP_Error;
@@ -25,7 +24,7 @@ use WP_REST_Response;
 use WP_REST_Server;
 
 /**
- * Exposes CRUD, Records DataViews, Exports, Blueprints, Forms, and Settings over REST.
+ * Exposes CRUD, Records DataViews, Exports, Blueprints, and Settings over REST.
  */
 final class RestController extends WP_REST_Controller {
 	/**
@@ -45,8 +44,6 @@ final class RestController extends WP_REST_Controller {
 		'options-pages' => 'options_pages',
 		'tables'        => 'tables',
 		'views'         => 'views',
-		'forms'         => 'forms',
-		'entries'       => 'entries',
 	);
 
 	/**
@@ -85,13 +82,6 @@ final class RestController extends WP_REST_Controller {
 	private BlueprintService $blueprints;
 
 	/**
-	 * Form service.
-	 *
-	 * @var FormService
-	 */
-	private FormService $forms;
-
-	/**
 	 * Field sanitizer.
 	 *
 	 * @var FieldSanitizer
@@ -113,7 +103,6 @@ final class RestController extends WP_REST_Controller {
 	 * @param TypeRegistrar       $registrar     Type registrar.
 	 * @param RecordsService      $records       Records service.
 	 * @param BlueprintService    $blueprints    Blueprint service.
-	 * @param FormService         $forms         Form service.
 	 * @param FieldSanitizer      $sanitizer     Field sanitizer.
 	 * @param SettingsService     $settings      Settings service.
 	 */
@@ -123,7 +112,6 @@ final class RestController extends WP_REST_Controller {
 		TypeRegistrar $registrar,
 		RecordsService $records,
 		BlueprintService $blueprints,
-		FormService $forms,
 		FieldSanitizer $sanitizer,
 		SettingsService $settings
 	) {
@@ -133,7 +121,6 @@ final class RestController extends WP_REST_Controller {
 		$this->registrar     = $registrar;
 		$this->records       = $records;
 		$this->blueprints    = $blueprints;
-		$this->forms         = $forms;
 		$this->sanitizer     = $sanitizer;
 		$this->settings      = $settings;
 	}
@@ -294,30 +281,8 @@ final class RestController extends WP_REST_Controller {
 			'/editor-context',
 			array(
 				'methods'             => WP_REST_Server::READABLE,
-				'callback'            => array( $this, 'get_form_editor_context' ),
+				'callback'            => array( $this, 'get_editor_context' ),
 				'permission_callback' => fn() => $this->check_cap( Capabilities::READ ),
-			)
-		);
-
-		// Form Editor context (alias kept for backwards compatibility).
-		register_rest_route(
-			$this->namespace,
-			'/forms/editor-context',
-			array(
-				'methods'             => WP_REST_Server::READABLE,
-				'callback'            => array( $this, 'get_form_editor_context' ),
-				'permission_callback' => fn() => $this->check_cap( Capabilities::READ ),
-			)
-		);
-
-		// Frontend form submission endpoint (honors per-form access restrictions, honeypot, rate limit).
-		register_rest_route(
-			$this->namespace,
-			'/forms/(?P<slug>[a-z0-9_-]+)/submit',
-			array(
-				'methods'             => WP_REST_Server::CREATABLE,
-				'callback'            => array( $this, 'submit_form' ),
-				'permission_callback' => array( $this, 'check_form_submit_permission' ),
 			)
 		);
 
@@ -414,21 +379,6 @@ final class RestController extends WP_REST_Controller {
 	}
 
 	/**
-	 * Permission callback for frontend form submission; checks form existence and access rules.
-	 *
-	 * @param WP_REST_Request $request REST request.
-	 * @return true|WP_Error
-	 */
-	public function check_form_submit_permission( WP_REST_Request $request ) {
-		$slug = sanitize_key( (string) $request->get_param( 'slug' ) );
-		$form = $this->repository->find_by_slug( 'forms', $slug );
-		if ( null === $form ) {
-			return new WP_Error( 'alkamy_form_not_found', __( 'Form not found.', 'alkamy-custom-types' ), array( 'status' => 404 ) );
-		}
-		return $this->forms->check_access( $form );
-	}
-
-	/**
 	 * GET /overview — summary counts, starter blueprints, field types, and registered targets.
 	 *
 	 * @return WP_REST_Response
@@ -450,7 +400,6 @@ final class RestController extends WP_REST_Controller {
 				'post_types'    => $this->repository->all( 'post_types', false ),
 				'tables'        => $tables,
 				'options_pages' => $this->repository->all( 'options_pages', false ),
-				'forms'         => $this->repository->all( 'forms', false ),
 				'wp_post_types' => $this->available_post_types(),
 			),
 			200
@@ -472,8 +421,6 @@ final class RestController extends WP_REST_Controller {
 				'status'      => (string) $request->get_param( 'status' ),
 				'target_kind' => (string) $request->get_param( 'target_kind' ),
 				'target_slug' => (string) $request->get_param( 'target_slug' ),
-				'form_id'     => (int) $request->get_param( 'form_id' ),
-				'form_slug'   => (string) $request->get_param( 'form_slug' ),
 				'orderby'     => ! empty( $request->get_param( 'orderby' ) ) ? (string) $request->get_param( 'orderby' ) : 'updated_gmt',
 				'order'       => ! empty( $request->get_param( 'order' ) ) ? (string) $request->get_param( 'order' ) : 'DESC',
 				'page'        => ! empty( $request->get_param( 'page' ) ) ? (int) $request->get_param( 'page' ) : 1,
@@ -547,10 +494,6 @@ final class RestController extends WP_REST_Controller {
 			$body['table_name'] = $this->table_manager->resolve_table_name( (string) ( $body['slug'] ?? '' ) );
 		}
 
-		if ( 'forms' === $entity && isset( $body['settings']['custom_fields'] ) && is_array( $body['settings']['custom_fields'] ) ) {
-			$body['settings']['custom_fields'] = $this->sanitizer->normalize_field_definitions( $body['settings']['custom_fields'] );
-		}
-
 		$created = $this->repository->create( $entity, $body );
 		if ( is_wp_error( $created ) ) {
 			return $created;
@@ -595,10 +538,6 @@ final class RestController extends WP_REST_Controller {
 				$slug                   = (string) ( $body['slug'] ?? $existing['slug'] );
 				$body['table_name']     = $this->table_manager->resolve_table_name( $slug );
 			}
-		}
-
-		if ( 'forms' === $entity && isset( $body['settings']['custom_fields'] ) && is_array( $body['settings']['custom_fields'] ) ) {
-			$body['settings']['custom_fields'] = $this->sanitizer->normalize_field_definitions( $body['settings']['custom_fields'] );
 		}
 
 		$updated = $this->repository->update( $entity, $id, $body );
@@ -866,11 +805,11 @@ final class RestController extends WP_REST_Controller {
 	}
 
 	/**
-	 * GET /forms/editor-context — real pickers payload for the 2-column Visual Form Editor.
+	 * GET /editor-context — real pickers payload for dedicated 2-column WPDS editor screens.
 	 *
 	 * @return WP_REST_Response
 	 */
-	public function get_form_editor_context(): WP_REST_Response {
+	public function get_editor_context(): WP_REST_Response {
 		global $wpdb;
 		return new WP_REST_Response(
 			array(
@@ -887,22 +826,6 @@ final class RestController extends WP_REST_Controller {
 			),
 			200
 		);
-	}
-
-	/**
-	 * POST /forms/{slug}/submit.
-	 *
-	 * @param WP_REST_Request $request Request.
-	 * @return WP_REST_Response|WP_Error
-	 */
-	public function submit_form( WP_REST_Request $request ) {
-		$body = $request->get_json_params();
-		if ( ! is_array( $body ) ) {
-			$body = $request->get_params();
-		}
-		$ip  = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
-		$res = $this->forms->submit( (string) $request->get_param( 'slug' ), $body, $ip );
-		return is_wp_error( $res ) ? $res : new WP_REST_Response( $res, 201 );
 	}
 
 	/**
@@ -976,7 +899,6 @@ final class RestController extends WP_REST_Controller {
 				'post_types'    => $this->repository->all( 'post_types', false ),
 				'wp_post_types' => $this->available_post_types(),
 				'tables'        => $this->repository->all( 'tables', false ),
-				'forms'         => $this->repository->all( 'forms', false ),
 			),
 			200
 		);

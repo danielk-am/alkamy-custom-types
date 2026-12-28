@@ -35,7 +35,6 @@ final class SettingsService {
 			'mcp_public_schema'            => false,
 			'mcp_public_post_types'        => array(),
 			'mcp_public_tables'            => array(),
-			'mcp_public_forms'             => array(),
 			'delete_data_on_uninstall'     => false,
 		);
 	}
@@ -72,7 +71,6 @@ final class SettingsService {
 			'mcp_public_schema'            => array_key_exists( 'mcp_public_schema', $input ) ? (bool) $input['mcp_public_schema'] : (bool) $current['mcp_public_schema'],
 			'mcp_public_post_types'        => array_key_exists( 'mcp_public_post_types', $input ) ? $this->sanitize_slug_list( $input['mcp_public_post_types'] ) : (array) $current['mcp_public_post_types'],
 			'mcp_public_tables'            => array_key_exists( 'mcp_public_tables', $input ) ? $this->sanitize_slug_list( $input['mcp_public_tables'] ) : (array) $current['mcp_public_tables'],
-			'mcp_public_forms'             => array_key_exists( 'mcp_public_forms', $input ) ? $this->sanitize_slug_list( $input['mcp_public_forms'] ) : (array) $current['mcp_public_forms'],
 			'delete_data_on_uninstall'     => array_key_exists( 'delete_data_on_uninstall', $input ) ? (bool) $input['delete_data_on_uninstall'] : (bool) $current['delete_data_on_uninstall'],
 		);
 
@@ -83,7 +81,7 @@ final class SettingsService {
 	/**
 	 * Check whether a target is explicitly opted in for public MCP tool exposure.
 	 *
-	 * @param string $kind Target kind: schema | post_type | table | form.
+	 * @param string $kind Target kind: schema | post_type | table.
 	 * @param string $slug Target slug (empty for schema).
 	 * @return bool
 	 */
@@ -96,7 +94,6 @@ final class SettingsService {
 		$key = match ( $kind ) {
 			'post_type' => 'mcp_public_post_types',
 			'table'     => 'mcp_public_tables',
-			'form'      => 'mcp_public_forms',
 			default     => '',
 		};
 		if ( '' === $key ) {

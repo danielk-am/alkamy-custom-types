@@ -14,10 +14,10 @@ if ( ! defined( 'HOUR_IN_SECONDS' ) ) {
 	define( 'HOUR_IN_SECONDS', 3600 );
 }
 if ( ! defined( 'ALKAMY_CUSTOM_TYPES_VERSION' ) ) {
-	define( 'ALKAMY_CUSTOM_TYPES_VERSION', '1.0.0' );
+	define( 'ALKAMY_CUSTOM_TYPES_VERSION', '2.0.0' );
 }
 if ( ! defined( 'ALKAMY_CUSTOM_TYPES_DB_VERSION' ) ) {
-	define( 'ALKAMY_CUSTOM_TYPES_DB_VERSION', '1.0.0' );
+	define( 'ALKAMY_CUSTOM_TYPES_DB_VERSION', '2.0.0' );
 }
 if ( ! defined( 'ALKAMY_CUSTOM_TYPES_FILE' ) ) {
 	define( 'ALKAMY_CUSTOM_TYPES_FILE', dirname( __DIR__, 3 ) . '/alkamy-custom-types.php' );

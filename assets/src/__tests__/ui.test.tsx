@@ -4,7 +4,6 @@ import { buildQuery } from '../api';
 import { PluginFooter } from '../components/PluginFooter';
 import { StatusBadge } from '../components/SelectField';
 import { InlineEditCell } from '../components/InlineEditCell';
-import { LiveFormPreview } from '../screens/FormEditorScreen';
 
 describe( 'Alkamy Custom Types UI helpers', () => {
 	it( 'builds clean query strings ignoring empty values', () => {
@@ -13,10 +12,10 @@ describe( 'Alkamy Custom Types UI helpers', () => {
 	} );
 
 	it( 'renders the quiet Alkamy branded footer with version', () => {
-		render( <PluginFooter version="1.3.0" /> );
+		render( <PluginFooter version="2.0.0" /> );
 		expect( screen.getByRole( 'img', { name: 'Alkamy' } ) ).toBeTruthy();
 		expect( screen.getByText( 'Custom Types' ) ).toBeTruthy();
-		expect( screen.getByText( 'v1.3.0' ) ).toBeTruthy();
+		expect( screen.getByText( 'v2.0.0' ) ).toBeTruthy();
 	} );
 
 	it( 'renders status badge with humanized Title Case label and supports custom label', () => {
@@ -51,43 +50,5 @@ describe( 'Alkamy Custom Types UI helpers', () => {
 		await waitFor( () => {
 			expect( onSave ).toHaveBeenCalledWith( 'Marina Bay Group' );
 		} );
-	} );
-
-	it( 'renders LiveFormPreview with visible fields and omits hidden fields', () => {
-		render(
-			<LiveFormPreview
-				form={ { title: 'Demo Enquiry', settings: { submit_label: 'Send Now' } } }
-				fields={ [
-					{
-						name: 'full_name',
-						label: 'Full Name',
-						type: 'text',
-						placeholder: 'Jane Doe',
-						instructions: '',
-						required: true,
-						width: 'half',
-						hidden: false,
-						source: 'inline',
-						sourceLabel: 'Form Field',
-					},
-					{
-						name: 'secret_note',
-						label: 'Hidden Note',
-						type: 'text',
-						placeholder: '',
-						instructions: '',
-						required: false,
-						width: 'full',
-						hidden: true,
-						source: 'inline',
-						sourceLabel: 'Form Field',
-					},
-				] }
-			/>
-		);
-		expect( screen.getByText( 'Demo Enquiry' ) ).toBeTruthy();
-		expect( screen.getByLabelText( /Full Name/ ) ).toBeTruthy();
-		expect( screen.queryByText( 'Hidden Note' ) ).toBeNull();
-		expect( screen.getByRole( 'button', { name: 'Send Now' } ) ).toBeTruthy();
 	} );
 } );
