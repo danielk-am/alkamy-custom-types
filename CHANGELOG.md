@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.3.1
+
+* Allow dedicated classic editors to own selected fields on both display and save.
+
 ## 2.3.0
 
 * Preserve multi-post selections, dates, map attributes and internal list links. Support reviewed settings routes without modifying the original options.

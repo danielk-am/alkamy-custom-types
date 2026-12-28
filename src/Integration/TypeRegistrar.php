@@ -19,6 +19,9 @@ use Alkamy\CustomTypes\Service\SettingsService;
  * Registers active post types, taxonomies, meta keys, and Block Bindings at runtime.
  */
 final class TypeRegistrar {
+	/** Field ownership applies only to the classic post editor. */
+	public const CLASSIC_FIELD_FILTER = 'alkamy_custom_types_classic_field_enabled';
+
 	/**
 	 * Option flag triggering a one-time rewrite flush on next init.
 	 */
@@ -80,7 +83,7 @@ final class TypeRegistrar {
 	public function register_hooks(): void {
 		add_action( 'init', array( $this, 'register_all' ), 5 );
 		add_action( 'init', array( $this, 'maybe_flush_rewrites' ), 99 );
-		add_action( 'add_meta_boxes', array( $this, 'register_classic_meta_boxes' ) );
+		add_action( 'add_meta_boxes', array( $this, 'register_classic_meta_boxes' ), 10, 2 );
 		add_action( 'save_post', array( $this, 'save_classic_meta_box' ), 10, 2 );
 	}
 
@@ -524,14 +527,32 @@ final class TypeRegistrar {
 	}
 
 	/**
+	 * Leave externally managed fields registered for reads, but skip their form and writes.
+	 *
+	 * @param array<int, mixed> $fields Field definitions.
+	 * @param \WP_Post          $post   Current post.
+	 * @return array<int, mixed>
+	 */
+	private function classic_fields( array $fields, \WP_Post $post ): array {
+		return array_filter(
+			$fields,
+			static fn( $field ): bool => is_array( $field ) && (bool) apply_filters( self::CLASSIC_FIELD_FILTER, true, $field, $post )
+		);
+	}
+
+	/**
 	 * Register classic meta boxes for non-Block Editor post editing fallback.
 	 *
 	 * @param string $post_type Current screen post type.
+	 * @param mixed  $post Object passed by the meta box hook.
 	 * @return void
 	 */
-	public function register_classic_meta_boxes( string $post_type ): void {
+	public function register_classic_meta_boxes( string $post_type, mixed $post = null ): void {
 		$groups = $this->get_field_groups_for_target( 'post_type', $post_type );
 		foreach ( $groups as $group ) {
+			if ( $post instanceof \WP_Post && empty( $this->classic_fields( (array) ( $group['fields'] ?? array() ), $post ) ) ) {
+				continue;
+			}
 			add_meta_box(
 				'alkamy_types_group_' . (int) $group['id'],
 				(string) $group['title'],
@@ -557,8 +578,11 @@ final class TypeRegistrar {
 			return;
 		}
 
+		$fields = $this->classic_fields( (array) ( $group['fields'] ?? array() ), $post );
+		if ( ! $fields ) {
+			return;
+		}
 		wp_nonce_field( 'alkamy_types_meta_save_' . $post->ID, 'alkamy_types_meta_nonce' );
-		$fields = is_array( $group['fields'] ?? null ) ? $group['fields'] : array();
 
 		echo '<div class="alkamy-classic-metabox" style="display:grid;gap:12px;">';
 		foreach ( $fields as $field ) {
@@ -659,7 +683,7 @@ final class TypeRegistrar {
 			return;
 		}
 
-		$fields = $this->get_fields_for_target( 'post_type', $post->post_type );
+		$fields = $this->classic_fields( $this->get_fields_for_target( 'post_type', $post->post_type ), $post );
 		if ( empty( $fields ) ) {
 			return;
 		}
