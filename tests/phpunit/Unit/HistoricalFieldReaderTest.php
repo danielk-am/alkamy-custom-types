@@ -4,6 +4,26 @@ namespace Alkamy\CustomTypes\Tests\Unit;
 use Alkamy\CustomTypes\Service\HistoricalFieldReader;
 use PHPUnit\Framework\TestCase;
 final class HistoricalFieldReaderTest extends TestCase {
+	public function test_rendering_is_explicit(): void {
+		$raw   = new HistoricalFieldReader();
+		$view  = new HistoricalFieldReader( static fn( string $html ): string => '<p>' . $html . '</p>' );
+		$field = array(
+			'type' => 'wysiwyg',
+			'name' => 'body',
+		);
+		$this->assertSame( '[sample]', $raw->read( $field, static fn() => '[sample]' ) );
+		$this->assertSame( '<p>Story</p>', $view->read( $field, static fn() => 'Story' ) );
+		$this->assertFalse(
+			$view->read(
+				array(
+					'name' => 'days',
+					'type' => 'select',
+				),
+				static fn() => null
+			)
+		);
+	}
+
 	public function test_flat_rows_do_not_mutate_the_source(): void {
 		$a      = array(
 			'rules'        => 2,

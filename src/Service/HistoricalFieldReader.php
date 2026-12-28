@@ -15,6 +15,13 @@ namespace Alkamy\CustomTypes\Service;
  */
 final class HistoricalFieldReader {
 	/**
+	 * Optional presentation callback. Raw reads must never execute embedded content.
+	 *
+	 * @param (\Closure(string):string)|null $rich_text Trusted renderer for front-end output.
+	 */
+	public function __construct( private readonly ?\Closure $rich_text = null ) {}
+
+	/**
 	 * Read existing post metadata, including flattened repeater keys.
 	 *
 	 * @param int                 $post_id Source post.
@@ -84,6 +91,12 @@ final class HistoricalFieldReader {
 		$format = (string) ( $field['return_format'] ?? '' );
 		if ( in_array( $type, array( 'true_false', 'toggle' ), true ) ) {
 			return (bool) $raw;
+		}
+		if ( null === $raw && in_array( $type, array( 'select', 'multi_select' ), true ) ) {
+			return false;
+		}
+		if ( 'wysiwyg' === $type && null !== $this->rich_text && is_string( $raw ) && '' !== $raw ) {
+			return ( $this->rich_text )( $raw );
 		}
 		if ( null === $raw || '' === $raw || false === $raw ) {
 			return $raw;
