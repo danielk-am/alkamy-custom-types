@@ -1,18 +1,18 @@
 === Alkamy Custom Types ===
 Contributors: danielkam
-Tags: custom-post-types, custom-fields, custom-tables, options-pages, forms
+Tags: custom-post-types, custom-fields, custom-tables, options-pages, admin-views
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 1.3.2
+Stable tag: 2.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Create and manage custom post types, taxonomies, custom fields, custom tables, admin views, options pages, and forms in WordPress.
+Create and manage custom post types, taxonomies, custom fields, custom tables, admin views, and options pages in WordPress.
 
 == Description ==
 
-Alkamy Custom Types brings custom post types, taxonomies, custom fields, custom database tables, admin views, options pages, and forms together in one clean, native WordPress admin experience.
+Alkamy Custom Types brings custom post types, taxonomies, custom fields, custom database tables, admin views, and options pages together in one clean, native WordPress admin experience.
 
 = Key Capabilities =
 
@@ -21,7 +21,7 @@ Alkamy Custom Types brings custom post types, taxonomies, custom fields, custom 
 * **Custom Database Tables:** Store structured records in dedicated database tables with indexed columns, live SQL preview, and clean admin browsing.
 * **Admin Views & Column Layouts:** Customize columns, sorting, filters, layouts (Table, Grid, List), quick editing, and CSV/JSON export for any post type or custom table.
 * **Block Bindings & Block Editor Sidebar:** Connect custom fields directly to core blocks (`alkamy/field`) and edit fields right in the Block Editor sidebar.
-* **Forms & Submissions:** Publish accessible forms with the **Alkamy Form** block or `[alkamy_form]` shortcode to collect submissions, create posts, or add custom table records.
+* **Alkamy Forms Integration:** Optional loose integration hooks let standalone **Alkamy Forms** discover your active Custom Tables and Field Groups and insert form submissions directly into Custom Tables.
 * **ACF / SCF JSON Importer & Blueprints:** Import existing ACF or SCF JSON exports and export or import your full site setup as portable JSON.
 * **Developer & AI Integrations:** Built on WordPress Design System components, a namespaced REST API (`alkamy-custom-types/v1`), and safe-by-default WordPress Abilities API / MCP tools.
 
@@ -29,9 +29,20 @@ Alkamy Custom Types brings custom post types, taxonomies, custom fields, custom 
 
 1. Upload the `alkamy-custom-types` folder to `/wp-content/plugins/`.
 2. Activate the plugin through the Plugins menu in WordPress.
-3. Open **Custom Types** in WordPress admin to install a starter blueprint, import ACF or SCF JSON, or create your own post types, fields, custom tables, admin views, and forms.
+3. Open **Custom Types** in WordPress admin to install a starter blueprint, import ACF or SCF JSON, or create your own post types, fields, custom tables, admin views, and options pages.
+
+== Upgrade Notice ==
+
+= 2.0.0 =
+Forms have moved to the standalone Alkamy Forms plugin. Existing forms and submissions database tables (`alkamy_types_forms` and `alkamy_types_entries`) are preserved intact for 1-click migration when you install Alkamy Forms.
 
 == Changelog ==
+
+= 2.0.0 - 2026-12-28 =
+* **Breaking architectural change:** Decoupled the embedded Forms module (Forms UI, Visual Form Editor, `alkamy/custom-form` block, `[alkamy_form]` shortcode, frontend form bundle, and `/forms` & `/entries` REST endpoints) into the standalone **Alkamy Forms** plugin so both plugins stay focused with zero shortcode or block collisions.
+* **Non-destructive upgrade:** Legacy `alkamy_types_forms` and `alkamy_types_entries` tables are never dropped on upgrade or uninstall, preserving all existing v1.x forms and submissions for 1-click migration in Alkamy Forms.
+* Added optional loose integration hooks (`alkamy_forms_external_targets` filter and `alkamy_forms_dispatch_custom_table` action) so standalone Alkamy Forms can discover active Custom Tables and Field Groups and insert sanitized rows into Custom Tables.
+* Updated Blueprint imports to gracefully ignore legacy `forms` keys in v1.x blueprint JSON files so Post Types, Taxonomies, Field Groups, Custom Tables, Options Pages, and Admin Views continue importing without errors.
 
 = 1.3.2 - 2026-12-27 =
 * Docked the plugin footer flush (0px vertical gap) directly above WordPress's #wpfooter across short and tall screens in both Alkamy Admin Shell and stock wp-admin.

@@ -13,8 +13,6 @@ export type ScreenId =
 	| 'options_pages'
 	| 'options_page_editor'
 	| 'options_editor'
-	| 'forms'
-	| 'form_editor'
 	| 'records'
 	| 'settings';
 
@@ -24,7 +22,6 @@ export interface BootConfig {
 	targetSlug?: string;
 	optionsSlug?: string;
 	entityId?: number;
-	formId?: number;
 	version: string;
 	restRoot: string;
 	nonce: string;
@@ -46,8 +43,6 @@ export interface BootConfig {
 		viewEditor: string;
 		optionsPages: string;
 		optionsPageEditor: string;
-		forms: string;
-		formEditor: string;
 		settings: string;
 	};
 	canManage: boolean;
@@ -239,62 +234,6 @@ export interface OptionsPageItem {
 	updated_gmt: string;
 }
 
-export interface FormFieldOverride {
-	hidden?: boolean;
-	label?: string;
-	placeholder?: string;
-	instructions?: string;
-	required?: boolean;
-	width?: 'full' | 'half';
-}
-
-export interface FormItem {
-	id: number;
-	slug: string;
-	title: string;
-	description: string;
-	status: 'active' | 'paused';
-	action_type: 'entry' | 'create_post' | 'custom_table';
-	target_slug: string;
-	field_group_ids: Array<number | string>;
-	restrictions: {
-		access?: 'everyone' | 'logged_in' | 'roles';
-		roles?: string[];
-		entry_limit?: number;
-		rate_limit_per_hour?: number;
-	};
-	notifications: {
-		enabled?: boolean;
-		to?: string;
-		subject?: string;
-	};
-	settings: {
-		submit_label?: string;
-		success_message?: string;
-		redirect_url?: string;
-		default_post_status?: string;
-		custom_fields?: FieldDefinition[];
-		field_order?: string[];
-		field_overrides?: Record<string, FormFieldOverride>;
-	};
-	submission_count: number;
-	updated_gmt: string;
-}
-
-export interface EntryItem {
-	id: number;
-	form_id: number;
-	form_slug: string;
-	status: 'new' | 'read' | 'approved' | 'spam' | 'archived';
-	user_id: number;
-	object_type: string;
-	object_id: number;
-	payload: Record<string, unknown>;
-	meta: Record<string, unknown>;
-	created_gmt: string;
-	updated_gmt: string;
-}
-
 export interface RecordItem {
 	id: number;
 	title?: string;
@@ -320,7 +259,6 @@ export interface PluginSettings {
 	mcp_public_schema: boolean;
 	mcp_public_post_types: string[];
 	mcp_public_tables: string[];
-	mcp_public_forms: string[];
 	delete_data_on_uninstall: boolean;
 }
 

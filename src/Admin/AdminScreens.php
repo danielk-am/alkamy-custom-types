@@ -220,7 +220,6 @@ final class AdminScreens {
 			array( 'alkamy-custom-types-tables', __( 'Custom Tables', 'alkamy-custom-types' ), Capabilities::READ, 'tables' ),
 			array( 'alkamy-custom-types-views', __( 'Admin Views', 'alkamy-custom-types' ), Capabilities::READ, 'views' ),
 			array( 'alkamy-custom-types-options-pages', __( 'Options Pages', 'alkamy-custom-types' ), Capabilities::READ, 'options_pages' ),
-			array( 'alkamy-custom-types-forms', __( 'Forms', 'alkamy-custom-types' ), Capabilities::READ, 'forms' ),
 			array( 'alkamy-custom-types-settings', __( 'Tools & Settings', 'alkamy-custom-types' ), Capabilities::MANAGE, 'settings' ),
 		);
 
@@ -259,7 +258,6 @@ final class AdminScreens {
 			array( 'alkamy-custom-types-table-editor', __( 'Custom Table Editor', 'alkamy-custom-types' ), Capabilities::MANAGE_TABLES, 'table_editor' ),
 			array( 'alkamy-custom-types-view-editor', __( 'Admin View Editor', 'alkamy-custom-types' ), Capabilities::EDIT, 'view_editor' ),
 			array( 'alkamy-custom-types-options-page-editor', __( 'Options Page Editor', 'alkamy-custom-types' ), Capabilities::EDIT, 'options_page_editor' ),
-			array( 'alkamy-custom-types-form-editor', __( 'Form Editor', 'alkamy-custom-types' ), Capabilities::EDIT, 'form_editor' ),
 		);
 		foreach ( $hidden_editors as $ed ) {
 			$ed_hook = add_submenu_page(
@@ -391,13 +389,11 @@ final class AdminScreens {
 			'table_editor',
 			'view_editor',
 			'options_page_editor',
-			'form_editor',
 		);
 		if ( in_array( $screen_cfg['screen'], $editor_screens, true ) ) {
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			$entity_id              = isset( $_GET['id'] ) ? absint( wp_unslash( $_GET['id'] ) ) : 0;
 			$screen_cfg['entityId'] = $entity_id;
-			$screen_cfg['formId']   = $entity_id;
 			if ( 'view_editor' === $screen_cfg['screen'] ) {
 				// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 				$screen_cfg['targetKind'] = isset( $_GET['target_kind'] ) ? sanitize_key( wp_unslash( $_GET['target_kind'] ) ) : '';
@@ -471,8 +467,6 @@ final class AdminScreens {
 					'viewEditor'        => admin_url( 'admin.php?page=alkamy-custom-types-view-editor' ),
 					'optionsPages'      => admin_url( 'admin.php?page=alkamy-custom-types-options-pages' ),
 					'optionsPageEditor' => admin_url( 'admin.php?page=alkamy-custom-types-options-page-editor' ),
-					'forms'             => admin_url( 'admin.php?page=alkamy-custom-types-forms' ),
-					'formEditor'        => admin_url( 'admin.php?page=alkamy-custom-types-form-editor' ),
 					'settings'          => admin_url( 'admin.php?page=alkamy-custom-types-settings' ),
 				),
 				'canManage'        => current_user_can( Capabilities::MANAGE ) || current_user_can( 'manage_options' ),

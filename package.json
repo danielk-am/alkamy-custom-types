@@ -1,12 +1,12 @@
 {
 	"name": "alkamy-custom-types",
-	"version": "1.3.2",
+	"version": "2.0.0",
 	"private": true,
-	"description": "WPDS admin UI, Block Editor custom fields panel, Gutenberg custom-form block, and frontend form styles for Alkamy Custom Types.",
+	"description": "WPDS admin UI and Block Editor custom fields panel for Alkamy Custom Types.",
 	"scripts": {
 		"build": "wp-scripts build --output-path=build",
 		"start": "wp-scripts start --output-path=build",
-		"lint:js": "wp-scripts lint-js assets/src blocks",
+		"lint:js": "wp-scripts lint-js assets/src",
 		"lint:css": "wp-scripts lint-style \"assets/src/**/*.scss\"",
 		"test": "vitest run"
 	},

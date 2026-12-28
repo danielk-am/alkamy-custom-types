@@ -17,8 +17,6 @@ import { RecordsScreen } from './screens/RecordsScreen';
 import { OptionsPagesScreen } from './screens/OptionsPagesScreen';
 import { OptionsPageEditorScreen } from './screens/OptionsPageEditorScreen';
 import { OptionsEditorScreen } from './screens/OptionsEditorScreen';
-import { FormsScreen } from './screens/FormsScreen';
-import { FormEditorScreen } from './screens/FormEditorScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import './style.scss';
 
@@ -71,12 +69,6 @@ function App() {
 			break;
 		case 'options_editor':
 			screen = <OptionsEditorScreen boot={ boot } />;
-			break;
-		case 'forms':
-			screen = <FormsScreen boot={ boot } />;
-			break;
-		case 'form_editor':
-			screen = <FormEditorScreen boot={ boot } />;
 			break;
 		case 'settings':
 			screen = <SettingsScreen boot={ boot } />;

@@ -23,11 +23,6 @@ module.exports = {
 	entry: {
 		index: path.resolve( __dirname, 'assets/src/index.tsx' ),
 		editor: path.resolve( __dirname, 'assets/src/editor/index.tsx' ),
-		frontend: path.resolve( __dirname, 'assets/src/frontend/index.ts' ),
-		'blocks/custom-form/index': path.resolve(
-			__dirname,
-			'blocks/custom-form/index.tsx'
-		),
 	},
 	module: {
 		...defaultConfig.module,

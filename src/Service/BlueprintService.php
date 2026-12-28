@@ -76,9 +76,9 @@ final class BlueprintService {
 			),
 			array(
 				'id'          => 'crm_leads_table',
-				'title'       => __( 'CRM Leads & Capture Form', 'alkamy-custom-types' ),
-				'description' => __( 'A dedicated Leads custom table, a pipeline Admin View, and a public lead capture form.', 'alkamy-custom-types' ),
-				'includes'    => array( 'Custom Table: CRM Leads', 'Admin View', 'Form: Lead Capture' ),
+				'title'       => __( 'CRM Leads Custom Table', 'alkamy-custom-types' ),
+				'description' => __( 'A dedicated Leads custom table with indexed columns and a pipeline Admin View.', 'alkamy-custom-types' ),
+				'includes'    => array( 'Custom Table: CRM Leads', 'Admin View' ),
 			),
 			array(
 				'id'          => 'site_brand_options',
@@ -119,12 +119,14 @@ final class BlueprintService {
 			'options_pages' => $this->repository->all( 'options_pages', false ),
 			'tables'        => $this->repository->all( 'tables', false ),
 			'views'         => $this->repository->all( 'views', false ),
-			'forms'         => $this->repository->all( 'forms', false ),
 		);
 	}
 
 	/**
 	 * Import a portable Alkamy blueprint payload idempotently (updates existing slugs, inserts new ones).
+	 *
+	 * Gracefully ignores legacy `forms` keys present in v1.x blueprints so older exports
+	 * still import Post Types, Taxonomies, Field Groups, Options Pages, Tables, and Views cleanly.
 	 *
 	 * @param array<string, mixed> $blueprint Blueprint data.
 	 * @return array<string, int>
@@ -137,7 +139,6 @@ final class BlueprintService {
 			'options_pages' => 0,
 			'tables'        => 0,
 			'views'         => 0,
-			'forms'         => 0,
 		);
 
 		foreach ( array_keys( $summary ) as $entity ) {
@@ -629,29 +630,6 @@ final class BlueprintService {
 							'is_default'  => 1,
 							'layout_type' => 'table',
 							'columns'     => array( 'full_name', 'email', 'company', 'deal_value', 'stage', 'status' ),
-						),
-					),
-					'forms'  => array(
-						array(
-							'slug'          => 'lead-capture',
-							'title'         => 'Lead Capture Form',
-							'description'   => 'Public enquiry form that saves directly to the CRM Leads table.',
-							'status'        => 'active',
-							'action_type'   => 'custom_table',
-							'target_slug'   => 'leads',
-							'restrictions'  => array(
-								'access'              => 'everyone',
-								'rate_limit_per_hour' => 20,
-							),
-							'notifications' => array(
-								'enabled' => false,
-								'to'      => '',
-								'subject' => 'New lead from {field:full_name}',
-							),
-							'settings'      => array(
-								'submit_label'    => 'Submit Enquiry',
-								'success_message' => 'Thank you! Our team will be in touch shortly.',
-							),
 						),
 					),
 				);

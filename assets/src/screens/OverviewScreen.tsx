@@ -87,15 +87,13 @@ export function OverviewScreen( { boot }: { boot: BootConfig } ) {
 		{ label: __( 'Custom Tables', 'alkamy-custom-types' ), value: counts.tables ?? 0, href: boot.urls.tables },
 		{ label: __( 'Admin Views', 'alkamy-custom-types' ), value: counts.views ?? 0, href: boot.urls.views },
 		{ label: __( 'Options Pages', 'alkamy-custom-types' ), value: counts.options_pages ?? 0, href: boot.urls.optionsPages },
-		{ label: __( 'Forms', 'alkamy-custom-types' ), value: counts.forms ?? 0, href: boot.urls.forms },
-		{ label: __( 'Submissions', 'alkamy-custom-types' ), value: counts.entries ?? 0, href: `${ boot.urls.forms }&tab=submissions` },
 	];
 
 	return (
 		<div className="alkamy-ct-shell">
 			<Page
 				title={ __( 'Custom Types', 'alkamy-custom-types' ) }
-				subTitle={ __( 'Create and manage custom post types, fields, tables, admin views, and forms in one place.', 'alkamy-custom-types' ) }
+				subTitle={ __( 'Create and manage custom post types, taxonomies, fields, tables, admin views, and options pages in one place.', 'alkamy-custom-types' ) }
 				actions={
 					<div className="alkamy-ct-header-actions">
 						<Button
@@ -116,7 +114,7 @@ export function OverviewScreen( { boot }: { boot: BootConfig } ) {
 										<MenuItem href={ boot.urls.fieldGroupEditor }>{ __( 'New Field Group', 'alkamy-custom-types' ) }</MenuItem>
 										<MenuItem href={ boot.urls.tableEditor }>{ __( 'New Custom Table', 'alkamy-custom-types' ) }</MenuItem>
 										<MenuItem href={ boot.urls.viewEditor }>{ __( 'New Admin View', 'alkamy-custom-types' ) }</MenuItem>
-										<MenuItem href={ boot.urls.formEditor }>{ __( 'New Form', 'alkamy-custom-types' ) }</MenuItem>
+										<MenuItem href={ boot.urls.optionsPageEditor }>{ __( 'New Options Page', 'alkamy-custom-types' ) }</MenuItem>
 									</MenuGroup>
 									<MenuGroup label={ __( 'Import & Export', 'alkamy-custom-types' ) }>
 										<MenuItem

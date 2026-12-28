@@ -85,31 +85,13 @@ final class SchemaRepository {
 			'slug_col'   => 'slug',
 			'status_col' => '',
 		),
-		'forms'         => array(
-			'columns'    => array( 'slug', 'title', 'description', 'status', 'action_type', 'target_slug', 'field_group_ids_json', 'restrictions_json', 'notifications_json', 'settings_json', 'submission_count' ),
-			'json'       => array( 'field_group_ids_json', 'restrictions_json', 'notifications_json', 'settings_json' ),
-			'ints'       => array( 'submission_count' ),
-			'search'     => array( 'slug', 'title', 'description', 'target_slug' ),
-			'sortable'   => array( 'id', 'slug', 'title', 'status', 'action_type', 'submission_count', 'updated_gmt', 'created_gmt' ),
-			'slug_col'   => 'slug',
-			'status_col' => 'status',
-		),
-		'entries'       => array(
-			'columns'    => array( 'form_id', 'form_slug', 'status', 'user_id', 'object_type', 'object_id', 'payload_json', 'meta_json', 'ip_hash' ),
-			'json'       => array( 'payload_json', 'meta_json' ),
-			'ints'       => array( 'form_id', 'user_id', 'object_id' ),
-			'search'     => array( 'form_slug', 'payload_json' ),
-			'sortable'   => array( 'id', 'form_id', 'form_slug', 'status', 'created_gmt', 'updated_gmt' ),
-			'slug_col'   => '',
-			'status_col' => 'status',
-		),
 	);
 
 	/**
 	 * Query rows from a schema table with pagination, search, filters, and object caching.
 	 *
 	 * @param string               $entity Entity key (post_types, taxonomies, etc.).
-	 * @param array<string, mixed> $args   Query args: search, status, target_kind, target_slug, form_id, form_slug, orderby, order, page, per_page.
+	 * @param array<string, mixed> $args   Query args: search, status, target_kind, target_slug, orderby, order, page, per_page.
 	 * @return array{items: array<int, array<string, mixed>>, total: int, total_pages: int}
 	 */
 	public function query( string $entity, array $args = array() ): array {
@@ -156,17 +138,6 @@ final class SchemaRepository {
 			if ( ! empty( $args['target_slug'] ) ) {
 				$where[]  = 'target_slug = %s';
 				$params[] = sanitize_key( (string) $args['target_slug'] );
-			}
-		}
-
-		if ( 'entries' === $entity ) {
-			if ( ! empty( $args['form_id'] ) ) {
-				$where[]  = 'form_id = %d';
-				$params[] = (int) $args['form_id'];
-			}
-			if ( ! empty( $args['form_slug'] ) ) {
-				$where[]  = 'form_slug = %s';
-				$params[] = sanitize_key( (string) $args['form_slug'] );
 			}
 		}
 
@@ -307,7 +278,7 @@ final class SchemaRepository {
 	 * @return array<string, mixed>|null
 	 */
 	public function find_by_slug( string $entity, string $slug ): ?array {
-		if ( ! isset( self::SCHEMAS[ $entity ] ) || '' === self::SCHEMAS[ $entity ]['slug_col'] ) {
+		if ( ! isset( self::SCHEMAS[ $entity ] ) ) {
 			return null;
 		}
 		$slug = sanitize_key( $slug );
@@ -345,17 +316,14 @@ final class SchemaRepository {
 			return new \WP_Error( 'alkamy_invalid_entity', __( 'Unknown entity table.', 'alkamy-custom-types' ), array( 'status' => 400 ) );
 		}
 
-		$schema = self::SCHEMAS[ $entity ];
-		if ( '' !== $schema['slug_col'] ) {
-			$slug = sanitize_key( (string) ( $data['slug'] ?? '' ) );
-			if ( '' === $slug ) {
-				return new \WP_Error( 'alkamy_missing_slug', __( 'A valid slug is required.', 'alkamy-custom-types' ), array( 'status' => 400 ) );
-			}
-			if ( null !== $this->find_by_slug( $entity, $slug ) ) {
-				return new \WP_Error( 'alkamy_duplicate_slug', __( 'An item with this slug already exists.', 'alkamy-custom-types' ), array( 'status' => 409 ) );
-			}
-			$data['slug'] = $slug;
+		$slug = sanitize_key( (string) ( $data['slug'] ?? '' ) );
+		if ( '' === $slug ) {
+			return new \WP_Error( 'alkamy_missing_slug', __( 'A valid slug is required.', 'alkamy-custom-types' ), array( 'status' => 400 ) );
 		}
+		if ( null !== $this->find_by_slug( $entity, $slug ) ) {
+			return new \WP_Error( 'alkamy_duplicate_slug', __( 'An item with this slug already exists.', 'alkamy-custom-types' ), array( 'status' => 409 ) );
+		}
+		$data['slug'] = $slug;
 
 		/**
 		 * Fires before an Alkamy Custom Types schema row is created.
@@ -416,8 +384,7 @@ final class SchemaRepository {
 			return new \WP_Error( 'alkamy_not_found', __( 'Record not found.', 'alkamy-custom-types' ), array( 'status' => 404 ) );
 		}
 
-		$schema = self::SCHEMAS[ $entity ];
-		if ( '' !== $schema['slug_col'] && isset( $data['slug'] ) ) {
+		if ( isset( $data['slug'] ) ) {
 			$new_slug = sanitize_key( (string) $data['slug'] );
 			if ( '' === $new_slug ) {
 				return new \WP_Error( 'alkamy_missing_slug', __( 'A valid slug is required.', 'alkamy-custom-types' ), array( 'status' => 400 ) );
@@ -515,20 +482,6 @@ final class SchemaRepository {
 	}
 
 	/**
-	 * Increment submission_count on a form row atomically.
-	 *
-	 * @param int $form_id Form row ID.
-	 * @return void
-	 */
-	public function increment_form_submissions( int $form_id ): void {
-		global $wpdb;
-		$table = SchemaManager::table_name( 'forms' );
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$wpdb->query( $wpdb->prepare( "UPDATE {$table} SET submission_count = submission_count + 1, updated_gmt = %s WHERE id = %d", gmdate( 'Y-m-d H:i:s' ), $form_id ) );
-		CacheManager::invalidate( 'forms' );
-	}
-
-	/**
 	 * Return row counts per schema table for Overview cards.
 	 *
 	 * @return array<string, int>
@@ -620,7 +573,7 @@ final class SchemaRepository {
 				$out[ $col ] = (int) ( is_bool( $raw ) ? ( $raw ? 1 : 0 ) : ( $raw ?? 0 ) );
 			} elseif ( 'description' === $col ) {
 				$out[ $col ] = sanitize_textarea_field( (string) ( $raw ?? '' ) );
-			} elseif ( in_array( $col, array( 'slug', 'status', 'target_kind', 'target_slug', 'layout_type', 'action_type', 'position', 'priority', 'form_slug', 'object_type' ), true ) ) {
+			} elseif ( in_array( $col, array( 'slug', 'status', 'target_kind', 'target_slug', 'layout_type', 'position', 'priority' ), true ) ) {
 				$out[ $col ] = sanitize_key( (string) ( $raw ?? $this->default_value( $entity, $col ) ) );
 			} elseif ( 'table_name' === $col ) {
 				$out[ $col ] = preg_replace( '/[^a-zA-Z0-9_]/', '', (string) ( $raw ?? '' ) ) ?? '';
@@ -641,7 +594,7 @@ final class SchemaRepository {
 	 */
 	private function default_value( string $entity, string $col ): string {
 		if ( 'status' === $col ) {
-			return 'entries' === $entity ? 'new' : 'active';
+			return 'active';
 		}
 		if ( 'menu_icon' === $col ) {
 			return 'options_pages' === $entity ? 'dashicons-admin-generic' : 'dashicons-admin-post';
@@ -660,9 +613,6 @@ final class SchemaRepository {
 		}
 		if ( 'target_kind' === $col ) {
 			return 'post_type';
-		}
-		if ( 'action_type' === $col ) {
-			return 'entry';
 		}
 		return '';
 	}

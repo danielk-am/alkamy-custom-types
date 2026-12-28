@@ -95,7 +95,7 @@ final class AbilitiesRegistrar {
 			self::CATEGORY,
 			array(
 				'label'       => __( 'Alkamy Custom Types', 'alkamy-custom-types' ),
-				'description' => __( 'Inspect and manage custom post types, custom fields, custom tables, admin views, and forms.', 'alkamy-custom-types' ),
+				'description' => __( 'Inspect and manage custom post types, custom fields, custom tables, and admin views.', 'alkamy-custom-types' ),
 			)
 		);
 	}
@@ -116,7 +116,7 @@ final class AbilitiesRegistrar {
 			self::CATEGORY . '/export-blueprint',
 			array(
 				'label'               => __( 'Export Custom Types Blueprint', 'alkamy-custom-types' ),
-				'description'         => __( 'Returns the full Alkamy Custom Types blueprint (post types, taxonomies, field groups, custom tables, admin views, forms).', 'alkamy-custom-types' ),
+				'description'         => __( 'Returns the full Alkamy Custom Types blueprint (post types, taxonomies, field groups, custom tables, options pages, and admin views).', 'alkamy-custom-types' ),
 				'category'            => self::CATEGORY,
 				'input_schema'        => array(
 					'type'                 => 'object',

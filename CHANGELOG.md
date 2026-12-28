@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.0.0 — 2026-12-28
+
+- **Breaking architectural change:** Decoupled the embedded Forms module (`FormService`, `FormRenderer`, `FormsScreen`, `FormEditorScreen`, `blocks/custom-form`, frontend form bundle, and `/forms` & `/entries` REST routes) into the standalone **Alkamy Forms** plugin so `[alkamy_form]`, `alkamy/form`, and `alkamy/custom-form` have zero collisions.
+- **Non-destructive database preservation:** Stopped registering `alkamy_types_forms` and `alkamy_types_entries` for fresh installs while preserving existing legacy tables intact during upgrades and uninstalls for 1-click migration in Alkamy Forms.
+- Added `FormsBridge` (`alkamy_forms_external_targets` filter and `alkamy_forms_dispatch_custom_table` action) so standalone Alkamy Forms can discover active Custom Tables and Field Groups and insert sanitized rows into Custom Tables.
+- Updated `BlueprintService` to omit `forms` from new exports while gracefully ignoring legacy `forms` keys in pre-2.0 blueprint JSON imports.
+
+## 1.3.2 — 2026-12-27
+
+- Docked the plugin footer flush (0px vertical gap) directly above WordPress's `#wpfooter` across short and tall screens in both Alkamy Admin Shell and stock `wp-admin`.
+
 ## 1.3.1 — 2026-12-25
 
 - Fixed horizontal and vertical layout shift when inline-editing DataViews cells in `RecordsScreen` by rendering text, number, date, email, URL, and select editors inside an anchored WPDS `Popover` while keeping the cell trigger anchored in place.

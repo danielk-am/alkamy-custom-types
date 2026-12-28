@@ -39,10 +39,10 @@ if ( $alkamy_custom_types_exists === $alkamy_custom_types_registry ) {
 	}
 }
 
+// Note: Legacy alkamy_types_forms and alkamy_types_entries tables are intentionally preserved
+// so standalone Alkamy Forms can migrate any legacy v1.x data safely.
 $alkamy_custom_types_tables = array(
 	'alkamy_types_relations',
-	'alkamy_types_entries',
-	'alkamy_types_forms',
 	'alkamy_types_views',
 	'alkamy_types_tables',
 	'alkamy_types_options_pages',

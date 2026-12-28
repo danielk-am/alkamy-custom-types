@@ -176,7 +176,7 @@ export function FieldGroupsScreen( { boot }: { boot: BootConfig } ) {
 					getItemId={ ( item ) => String( item.id ) }
 					empty={
 						<div className="alkamy-ct-dataviews-empty">
-							<p>{ __( 'No field groups yet. Create one to add custom fields to post types, options pages, or forms.', 'alkamy-custom-types' ) }</p>
+							<p>{ __( 'No field groups yet. Create one to add custom fields to post types, taxonomies, or options pages.', 'alkamy-custom-types' ) }</p>
 							<Button variant="secondary" size="compact" href={ boot.urls.fieldGroupEditor }>
 								{ __( 'New Field Group', 'alkamy-custom-types' ) }
 							</Button>
