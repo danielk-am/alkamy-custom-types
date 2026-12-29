@@ -1,4 +1,10 @@
+import type { ReactNode } from 'react';
 import { __ } from '@wordpress/i18n';
+
+const DEFAULT_HELP_URL =
+	'https://github.com/danielk-am/alkamy-custom-types#readme';
+const DEFAULT_CHANGELOG_URL =
+	'https://github.com/danielk-am/alkamy-custom-types/releases';
 
 export function AlkamyWordmark() {
 	return (
@@ -58,19 +64,80 @@ export function AlkamyWordmark() {
 	);
 }
 
-export function PluginFooter( { version, compact = false }: { version?: string; compact?: boolean } ) {
+interface PluginFooterProps {
+	version?: string;
+	compact?: boolean;
+	pluginName?: string;
+	brandLogo?: ReactNode;
+	helpUrl?: string;
+	changelogUrl?: string;
+}
+
+export function PluginFooter( {
+	version,
+	compact = false,
+	pluginName = __( 'Custom Types', 'alkamy-custom-types' ),
+	brandLogo,
+	helpUrl = DEFAULT_HELP_URL,
+	changelogUrl = DEFAULT_CHANGELOG_URL,
+}: PluginFooterProps ) {
 	return (
-		<footer className={ `alkamy-ct-footer${ compact ? ' alkamy-ct-footer--compact' : '' }` }>
+		<footer
+			className={ `alkamy-ct-footer${
+				compact ? ' alkamy-ct-footer--compact' : ''
+			}` }
+		>
 			<div className="alkamy-ct-footer__brand">
-				<AlkamyWordmark />
-				<span className="alkamy-ct-footer__divider" aria-hidden="true" />
-				<span className="alkamy-ct-footer__plugin">
-					{ __( 'Custom Types', 'alkamy-custom-types' ) }
-				</span>
+				{ brandLogo ?? <AlkamyWordmark /> }
+				<span
+					className="alkamy-ct-footer__divider"
+					aria-hidden="true"
+				/>
+				<span className="alkamy-ct-footer__plugin">{ pluginName }</span>
 			</div>
-			{ version && (
-				<span className="alkamy-ct-footer__version">{ `v${ version }` }</span>
-			) }
+			<div className="alkamy-ct-footer__meta">
+				{ helpUrl && (
+					<a
+						className="alkamy-ct-footer__link"
+						href={ helpUrl }
+						target="_blank"
+						rel="noopener noreferrer"
+					>
+						{ __( 'Help', 'alkamy-custom-types' ) }
+					</a>
+				) }
+				{ helpUrl && changelogUrl && (
+					<span
+						className="alkamy-ct-footer__sep"
+						aria-hidden="true"
+					>
+						&middot;
+					</span>
+				) }
+				{ changelogUrl && (
+					<a
+						className="alkamy-ct-footer__link"
+						href={ changelogUrl }
+						target="_blank"
+						rel="noopener noreferrer"
+					>
+						{ __( 'Changelog', 'alkamy-custom-types' ) }
+					</a>
+				) }
+				{ ( helpUrl || changelogUrl ) && version && (
+					<span
+						className="alkamy-ct-footer__sep"
+						aria-hidden="true"
+					>
+						&middot;
+					</span>
+				) }
+				{ version && (
+					<span className="alkamy-ct-footer__version">
+						{ `v${ version }` }
+					</span>
+				) }
+			</div>
 		</footer>
 	);
 }
