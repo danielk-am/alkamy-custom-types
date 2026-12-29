@@ -552,4 +552,16 @@ final class CoreEngineTest extends TestCase {
 		$this->assertSame( 'ra_food_menu', $fields[2]['list_post_type'] );
 		$this->assertSame( '', $fields[3]['list_post_type'] );
 	}
+
+	/** Product-scoped field groups register compact Product data tab labels cleanly. */
+	public function test_type_registrar_product_tab_label_formatting(): void {
+		$repo      = new SchemaRepository();
+		$registrar = new TypeRegistrar( $repo, new FieldSanitizer(), new RelationService(), new SettingsService() );
+
+		$this->assertSame( 'Ticket listing text', $registrar->format_product_tab_label( 'Products — Ticket listing text' ) );
+		$this->assertSame( 'Ticket listing text', $registrar->format_product_tab_label( 'Products - Ticket listing text' ) );
+		$this->assertSame( 'Booking Details', $registrar->format_product_tab_label( 'Product: Booking Details' ) );
+		$this->assertSame( 'Quantity / Price Suffix', $registrar->format_product_tab_label( 'Quantity / Price Suffix' ) );
+		$this->assertSame( 'Products —', $registrar->format_product_tab_label( 'Products —' ) );
+	}
 }
