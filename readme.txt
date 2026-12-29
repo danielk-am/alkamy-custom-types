@@ -4,7 +4,7 @@ Tags: custom-post-types, custom-fields, custom-tables, options-pages, admin-view
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 2.3.2
+Stable tag: 2.3.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -45,6 +45,9 @@ Alkamy Custom Types brings custom post types, taxonomies, custom fields, custom 
 Forms have moved to the standalone Alkamy Forms plugin. Existing forms and submissions database tables (`alkamy_types_forms` and `alkamy_types_entries`) are preserved intact for 1-click migration when you install Alkamy Forms.
 
 == Changelog ==
+
+= 2.3.3 =
+* Move WooCommerce product-scoped field groups into Product data -> tabs when WooCommerce is active, keeping standalone classic metaboxes on non-product post types with full save parity.
 
 = 2.3.2 =
 * Update WPDS and classic metabox footers to show the Alkamy wordmark and plugin name on the left with right-aligned Help and Changelog GitHub links beside the version number.

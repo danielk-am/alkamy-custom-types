@@ -3,7 +3,7 @@
  * Plugin Name:       Alkamy Custom Types
  * Plugin URI:        https://alkamy.dev/plugins/alkamy-custom-types
  * Description:       Create and manage custom post types, taxonomies, custom fields, custom tables, admin views, and options pages in WordPress.
- * Version:           2.3.2
+ * Version:           2.3.3
  * Requires at least: 6.9
  * Requires PHP:      8.1
  * Author:            Alkamy
@@ -22,7 +22,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 if ( ! defined( 'ALKAMY_CUSTOM_TYPES_VERSION' ) ) {
-	define( 'ALKAMY_CUSTOM_TYPES_VERSION', '2.3.2' );
+	define( 'ALKAMY_CUSTOM_TYPES_VERSION', '2.3.3' );
 }
 if ( ! defined( 'ALKAMY_CUSTOM_TYPES_DB_VERSION' ) ) {
 	define( 'ALKAMY_CUSTOM_TYPES_DB_VERSION', '2.0.0' );

@@ -85,6 +85,8 @@ final class TypeRegistrar {
 		add_action( 'init', array( $this, 'maybe_flush_rewrites' ), 99 );
 		add_action( 'add_meta_boxes', array( $this, 'register_classic_meta_boxes' ), 10, 2 );
 		add_action( 'save_post', array( $this, 'save_classic_meta_box' ), 10, 2 );
+		add_filter( 'woocommerce_product_data_tabs', array( $this, 'register_product_data_tabs' ), 20 );
+		add_action( 'woocommerce_product_data_panels', array( $this, 'render_product_data_panels' ) );
 	}
 
 	/**
@@ -541,6 +543,16 @@ final class TypeRegistrar {
 	}
 
 	/**
+	 * Whether WooCommerce product field groups render inside Product data -> tabs
+	 * instead of as standalone classic meta boxes.
+	 *
+	 * @return bool
+	 */
+	public static function uses_woocommerce_product_tabs(): bool {
+		return (bool) apply_filters( 'alkamy_custom_types_use_product_data_tabs', class_exists( 'WooCommerce' ) );
+	}
+
+	/**
 	 * Register classic meta boxes for non-Block Editor post editing fallback.
 	 *
 	 * @param string $post_type Current screen post type.
@@ -548,6 +560,10 @@ final class TypeRegistrar {
 	 * @return void
 	 */
 	public function register_classic_meta_boxes( string $post_type, mixed $post = null ): void {
+		if ( 'product' === $post_type && self::uses_woocommerce_product_tabs() ) {
+			return;
+		}
+
 		$groups = $this->get_field_groups_for_target( 'post_type', $post_type );
 		foreach ( $groups as $group ) {
 			if ( $post instanceof \WP_Post && empty( $this->classic_fields( (array) ( $group['fields'] ?? array() ), $post ) ) ) {
@@ -563,6 +579,241 @@ final class TypeRegistrar {
 				array( 'group' => $group )
 			);
 		}
+	}
+
+	/**
+	 * Register WooCommerce Product data tabs for active product field groups.
+	 *
+	 * @param array<string, mixed> $tabs Existing WooCommerce Product data tabs.
+	 * @return array<string, mixed>
+	 */
+	public function register_product_data_tabs( array $tabs ): array {
+		if ( ! self::uses_woocommerce_product_tabs() ) {
+			return $tabs;
+		}
+
+		global $post;
+		$current_post = $post instanceof \WP_Post ? $post : null;
+		$groups       = $this->get_product_data_groups( $current_post );
+		$priority     = 68;
+
+		foreach ( $groups as $group ) {
+			$group_id = (int) ( $group['id'] ?? 0 );
+			if ( $group_id <= 0 ) {
+				continue;
+			}
+
+			$title = trim( (string) ( $group['title'] ?? '' ) );
+			$label = $this->format_product_tab_label( $title );
+
+			$tabs[ 'alkamy_types_group_' . $group_id ] = array(
+				'label'    => '' !== $label ? $label : __( 'Custom Fields', 'alkamy-custom-types' ),
+				'target'   => 'alkamy_types_product_group_' . $group_id,
+				'class'    => array(),
+				'priority' => $priority,
+			);
+			++$priority;
+		}
+
+		return $tabs;
+	}
+
+	/**
+	 * Render WooCommerce Product data panels for active product field groups.
+	 *
+	 * @return void
+	 */
+	public function render_product_data_panels(): void {
+		if ( ! self::uses_woocommerce_product_tabs() ) {
+			return;
+		}
+
+		global $post;
+		if ( ! ( $post instanceof \WP_Post ) ) {
+			return;
+		}
+
+		$groups        = $this->get_product_data_groups( $post );
+		$nonce_emitted = false;
+
+		foreach ( $groups as $group ) {
+			$group_id = (int) ( $group['id'] ?? 0 );
+			if ( $group_id <= 0 ) {
+				continue;
+			}
+
+			$fields = $this->classic_fields( (array) ( $group['fields'] ?? array() ), $post );
+			$fields = array_values(
+				array_filter(
+					$fields,
+					static fn( $field ): bool => is_array( $field ) && FieldSanitizer::is_exposable( $field )
+				)
+			);
+			if ( empty( $fields ) ) {
+				continue;
+			}
+
+			echo '<div id="alkamy_types_product_group_' . esc_attr( (string) $group_id ) . '" class="panel woocommerce_options_panel hidden" style="padding-bottom:0;">';
+			if ( ! $nonce_emitted ) {
+				wp_nonce_field( 'alkamy_types_meta_save_' . $post->ID, 'alkamy_types_meta_nonce' );
+				$nonce_emitted = true;
+			}
+
+			echo '<div class="options_group alkamy-types-product-fields">';
+			foreach ( $fields as $field ) {
+				$this->render_product_tab_field( $post, $field );
+			}
+			echo '</div>';
+
+			$this->render_classic_footer( true );
+			echo '</div>';
+		}
+	}
+
+	/**
+	 * Return active product field groups that expose at least one classic field.
+	 *
+	 * @param \WP_Post|null $post Optional current product post.
+	 * @return array<int, array<string, mixed>>
+	 */
+	private function get_product_data_groups( ?\WP_Post $post = null ): array {
+		$groups   = $this->get_field_groups_for_target( 'post_type', 'product' );
+		$filtered = array();
+
+		foreach ( $groups as $group ) {
+			$fields = (array) ( $group['fields'] ?? array() );
+			if ( $post instanceof \WP_Post ) {
+				$fields = $this->classic_fields( $fields, $post );
+			}
+
+			$has_exposable = false;
+			foreach ( $fields as $field ) {
+				if ( is_array( $field ) && FieldSanitizer::is_exposable( $field ) ) {
+					$has_exposable = true;
+					break;
+				}
+			}
+
+			if ( $has_exposable ) {
+				$filtered[] = $group;
+			}
+		}
+
+		return $filtered;
+	}
+
+	/**
+	 * Trim redundant leading "Products — " / "Product - " prefixes for compact Product data tab labels.
+	 *
+	 * @param string $title Field group title.
+	 * @return string
+	 */
+	public function format_product_tab_label( string $title ): string {
+		$trimmed = trim( $title );
+		if ( '' === $trimmed ) {
+			return '';
+		}
+
+		$stripped = (string) preg_replace( '/^products?\s*(?:—|–|-|:)\s*/iu', '', $trimmed );
+		$stripped = trim( $stripped );
+
+		return '' !== $stripped ? $stripped : $trimmed;
+	}
+
+	/**
+	 * Render a single field using native WooCommerce Product data `.form-field` markup.
+	 *
+	 * @param \WP_Post             $post  Current product post.
+	 * @param array<string, mixed> $field Field definition.
+	 * @return void
+	 */
+	private function render_product_tab_field( \WP_Post $post, array $field ): void {
+		$name  = (string) ( $field['name'] ?? '' );
+		$label = (string) ( $field['label'] ?? $name );
+		$type  = (string) ( $field['type'] ?? 'text' );
+
+		if ( 'tab' === $type || 'message' === $type ) {
+			echo '<p class="form-field alkamy-types-message-field"><label>' . esc_html( $label ) . '</label>';
+			if ( ! empty( $field['message'] ) ) {
+				echo '<span class="description">' . esc_html( (string) $field['message'] ) . '</span>';
+			}
+			echo '</p>';
+			return;
+		}
+
+		$val = get_post_meta( $post->ID, $name, true );
+		if ( in_array( $type, array( 'group', 'repeater' ), true ) ) {
+			$reader = new HistoricalFieldReader( null, true );
+			if ( $name !== $reader->storage_key( $post->ID, $field ) ) {
+				$val = $reader->post( $post->ID, $field );
+			}
+		}
+		if ( 'date' === $type && ! empty( $field['compact_date'] ) && is_string( $val ) ) {
+			$val = preg_replace( '/^([0-9]{4})([0-9]{2})([0-9]{2})$/D', '$1-$2-$3', $val );
+		}
+		if ( 'google_map' === $type ) {
+			foreach ( array(
+				'address' => __( 'Address', 'alkamy-custom-types' ),
+				'lat'     => __( 'Latitude', 'alkamy-custom-types' ),
+				'lng'     => __( 'Longitude', 'alkamy-custom-types' ),
+			) as $part => $caption ) {
+				$part_id = 'alkamy_field_' . sanitize_html_class( $name . '_' . $part );
+				echo '<p class="form-field">';
+				echo '<label for="' . esc_attr( $part_id ) . '">' . esc_html( $label . ' — ' . $caption ) . '</label>';
+				echo '<input type="text" class="short" id="' . esc_attr( $part_id ) . '" name="alkamy_fields[' . esc_attr( $name ) . '][' . esc_attr( $part ) . ']" value="' . esc_attr( is_array( $val ) ? (string) ( $val[ $part ] ?? '' ) : '' ) . '" />';
+				echo '</p>';
+			}
+			return;
+		}
+
+		$id = 'alkamy_field_' . sanitize_html_class( $name );
+		echo '<p class="form-field ' . esc_attr( $id ) . '_field">';
+		echo '<label for="' . esc_attr( $id ) . '">' . esc_html( $label ) . '</label>';
+
+		if ( in_array( $type, array( 'textarea', 'wysiwyg', 'code' ), true ) ) {
+			echo '<textarea id="' . esc_attr( $id ) . '" name="alkamy_fields[' . esc_attr( $name ) . ']" rows="3" class="short" style="width:100%;max-width:460px;">' . esc_textarea( is_scalar( $val ) ? (string) $val : '' ) . '</textarea>';
+		} elseif ( 'toggle' === $type ) {
+			echo '<input type="hidden" name="alkamy_fields[' . esc_attr( $name ) . ']" value="0" />';
+			echo '<input type="checkbox" class="checkbox" id="' . esc_attr( $id ) . '" name="alkamy_fields[' . esc_attr( $name ) . ']" value="1" ' . checked( ! empty( $val ), true, false ) . ' style="margin-right:8px;" />';
+			$toggle_desc = ! empty( $field['instructions'] ) ? (string) $field['instructions'] : __( 'Enabled', 'alkamy-custom-types' );
+			echo '<span class="description">' . esc_html( $toggle_desc ) . '</span>';
+			echo '</p>';
+			return;
+		} elseif ( in_array( $type, array( 'select', 'radio' ), true ) && ! empty( $field['choices'] ) && is_array( $field['choices'] ) ) {
+			echo '<select id="' . esc_attr( $id ) . '" name="alkamy_fields[' . esc_attr( $name ) . ']" class="select short">';
+			echo '<option value="">' . esc_html__( '— Select —', 'alkamy-custom-types' ) . '</option>';
+			foreach ( $field['choices'] as $ck => $cv ) {
+				echo '<option value="' . esc_attr( (string) $ck ) . '" ' . selected( (string) $val, (string) $ck, false ) . '>' . esc_html( (string) $cv ) . '</option>';
+			}
+			echo '</select>';
+		} elseif ( 'post_object' === $type && ! empty( $field['multiple'] ) ) {
+			$ids = is_array( $val ) ? $val : array();
+			echo '<input type="text" id="' . esc_attr( $id ) . '" name="alkamy_post_ids[' . esc_attr( $name ) . ']" value="' . esc_attr( implode( ', ', array_map( 'absint', $ids ) ) ) . '" class="short" style="width:100%;max-width:460px;" />';
+			echo '<span class="description">' . esc_html__( 'Post IDs, separated by commas.', 'alkamy-custom-types' ) . '</span>';
+		} elseif ( in_array( $type, array( 'group', 'repeater', 'flexible_content', 'link', 'gallery', 'relationship', 'multi_select', 'checkbox' ), true ) ) {
+			$json_val = is_string( $val ) ? $val : (string) wp_json_encode( ! empty( $val ) ? $val : array() );
+			echo '<textarea id="' . esc_attr( $id ) . '" name="alkamy_fields_json[' . esc_attr( $name ) . ']" rows="3" class="short code" style="width:100%;max-width:460px;">' . esc_textarea( $json_val ) . '</textarea>';
+		} else {
+			$input_type = match ( $type ) {
+				'email'           => 'email',
+				'url'             => 'url',
+				'number', 'range' => 'number',
+				'date'            => 'date',
+				'time'            => 'time',
+				'color'           => 'color',
+				default           => 'text',
+			};
+			if ( in_array( $input_type, array( 'text', 'email', 'url' ), true ) ) {
+				echo '<input type="' . esc_attr( $input_type ) . '" id="' . esc_attr( $id ) . '" name="alkamy_fields[' . esc_attr( $name ) . ']" value="' . esc_attr( is_scalar( $val ) ? (string) $val : '' ) . '" class="short" style="width:100%;max-width:460px;" />';
+			} else {
+				echo '<input type="' . esc_attr( $input_type ) . '" id="' . esc_attr( $id ) . '" name="alkamy_fields[' . esc_attr( $name ) . ']" value="' . esc_attr( is_scalar( $val ) ? (string) $val : '' ) . '" class="short" />';
+			}
+		}
+
+		if ( ! empty( $field['instructions'] ) ) {
+			echo '<span class="description">' . esc_html( (string) $field['instructions'] ) . '</span>';
+		}
+		echo '</p>';
 	}
 
 	/**
@@ -658,7 +909,22 @@ final class TypeRegistrar {
 			}
 			echo '</div>';
 		}
-		echo '<footer style="margin-top:4px;padding-top:10px;border-top:1px solid #dbdbdb;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12px;line-height:16px;color:#6e6e6e;">';
+		$this->render_classic_footer( false );
+		echo '</div>';
+	}
+
+	/**
+	 * Render the standardized quiet two-column Alkamy footer for classic metaboxes and Product data panels.
+	 *
+	 * @param bool $is_product_panel Whether rendering flush inside a WooCommerce Product data panel.
+	 * @return void
+	 */
+	private function render_classic_footer( bool $is_product_panel = false ): void {
+		$style = $is_product_panel
+			? 'margin:12px 0 0;padding:10px 16px;border-top:1px solid #e0e0e0;background:#fcfcfc;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12px;line-height:16px;color:#6e6e6e;'
+			: 'margin-top:4px;padding-top:10px;border-top:1px solid #dbdbdb;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12px;line-height:16px;color:#6e6e6e;';
+
+		echo '<footer style="' . esc_attr( $style ) . '">';
 		echo '<div style="display:flex;align-items:center;gap:8px;min-width:0;">';
 		echo '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -820 6990 945" height="12" width="89" style="display:block;flex-shrink:0;opacity:0.78;" role="img" aria-label="Alkamy"><g transform="translate(-52.275 -871.25) scale(10.455)"><circle cx="14" cy="14" r="9" fill="#16161A"/><circle cx="50" cy="14" r="9" fill="#16161A"/><circle cx="86" cy="14" r="9" fill="#16161A"/><circle cx="14" cy="50" r="9" fill="#16161A"/><circle cx="50" cy="50" r="12.5" fill="#9A6F1E"/><circle cx="86" cy="50" r="9" fill="#16161A"/><circle cx="14" cy="86" r="9" fill="#16161A"/><circle cx="50" cy="86" r="9" fill="#16161A"/><circle cx="86" cy="86" r="9" fill="#16161A"/></g><g transform="translate(1603.1 0)"><path transform="scale(1 -1)" d="M13.9998 0 284.8001 697H363.8007L634.4009 0H523.4L325.2004 549.3987L125.8007 0ZM174.0005 154.7994 205.4008 246.0002H443.2L476.6002 154.7994Z" fill="#16161A"/><path transform="translate(949 0) scale(1 -1)" d="M74.9998 0V697H176.8006V91.2007H483.6003V0Z" fill="#16161A"/><path transform="translate(1747 0) scale(1 -1)" d="M155.4005 217.9998V347.2008L488.7996 697H625.4008ZM74.9998 0V697H176.8006V0ZM507.7997 0 276.2001 366.9995 352.4007 437.6001 627.4008 0Z" fill="#16161A"/><path transform="translate(2691 0) scale(1 -1)" d="M13.9998 0 284.8001 697H363.8007L634.4009 0H523.4L325.2004 549.3987L125.8007 0ZM174.0005 154.7994 205.4008 246.0002H443.2L476.6002 154.7994Z" fill="#16161A"/><path transform="translate(3640 0) scale(1 -1)" d="M74.9998 0V697H224.801L432.0002 161.0009H413.6001L620.7994 697H769.8006V0H667.9998V578.599L676.5999 577.199L472.4006 59.8H373.1998L168.2005 577.199L176.8006 578.599V0Z" fill="#16161A"/><path transform="translate(4785 0) scale(1 -1)" d="M254.9998 0V270.2001L9.1998 697H125.2008L302.8002 371.8009L484.5997 697H600.2006L356.8007 270.2001V0Z" fill="#16161A"/></g></svg>';
 		echo '<span aria-hidden="true" style="width:1px;height:11px;background:#dbdbdb;flex-shrink:0;"></span>';
@@ -672,7 +938,6 @@ final class TypeRegistrar {
 		echo '<span style="font-variant-numeric:tabular-nums;">v' . esc_html( ALKAMY_CUSTOM_TYPES_VERSION ) . '</span>';
 		echo '</div>';
 		echo '</footer>';
-		echo '</div>';
 	}
 
 	/**
