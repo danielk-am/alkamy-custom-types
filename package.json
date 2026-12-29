@@ -1,6 +1,6 @@
 {
 	"name": "alkamy-custom-types",
-	"version": "2.3.1",
+	"version": "2.3.2",
 	"private": true,
 	"description": "WPDS admin UI and Block Editor custom fields panel for Alkamy Custom Types.",
 	"scripts": {

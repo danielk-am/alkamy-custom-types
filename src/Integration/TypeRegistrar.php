@@ -658,10 +658,20 @@ final class TypeRegistrar {
 			}
 			echo '</div>';
 		}
-		echo '<div style="margin-top:4px;padding-top:10px;border-top:1px solid #dbdbdb;display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#6e6e6e;">';
-		echo '<span style="font-weight:500;color:#1e1e1e;">Alkamy &middot; ' . esc_html__( 'Custom Types', 'alkamy-custom-types' ) . '</span>';
-		echo '<span>v' . esc_html( ALKAMY_CUSTOM_TYPES_VERSION ) . '</span>';
+		echo '<footer style="margin-top:4px;padding-top:10px;border-top:1px solid #dbdbdb;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12px;line-height:16px;color:#6e6e6e;">';
+		echo '<div style="display:flex;align-items:center;gap:8px;min-width:0;">';
+		echo '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -820 6990 945" height="12" width="89" style="display:block;flex-shrink:0;opacity:0.78;" role="img" aria-label="Alkamy"><g transform="translate(-52.275 -871.25) scale(10.455)"><circle cx="14" cy="14" r="9" fill="#16161A"/><circle cx="50" cy="14" r="9" fill="#16161A"/><circle cx="86" cy="14" r="9" fill="#16161A"/><circle cx="14" cy="50" r="9" fill="#16161A"/><circle cx="50" cy="50" r="12.5" fill="#9A6F1E"/><circle cx="86" cy="50" r="9" fill="#16161A"/><circle cx="14" cy="86" r="9" fill="#16161A"/><circle cx="50" cy="86" r="9" fill="#16161A"/><circle cx="86" cy="86" r="9" fill="#16161A"/></g><g transform="translate(1603.1 0)"><path transform="scale(1 -1)" d="M13.9998 0 284.8001 697H363.8007L634.4009 0H523.4L325.2004 549.3987L125.8007 0ZM174.0005 154.7994 205.4008 246.0002H443.2L476.6002 154.7994Z" fill="#16161A"/><path transform="translate(949 0) scale(1 -1)" d="M74.9998 0V697H176.8006V91.2007H483.6003V0Z" fill="#16161A"/><path transform="translate(1747 0) scale(1 -1)" d="M155.4005 217.9998V347.2008L488.7996 697H625.4008ZM74.9998 0V697H176.8006V0ZM507.7997 0 276.2001 366.9995 352.4007 437.6001 627.4008 0Z" fill="#16161A"/><path transform="translate(2691 0) scale(1 -1)" d="M13.9998 0 284.8001 697H363.8007L634.4009 0H523.4L325.2004 549.3987L125.8007 0ZM174.0005 154.7994 205.4008 246.0002H443.2L476.6002 154.7994Z" fill="#16161A"/><path transform="translate(3640 0) scale(1 -1)" d="M74.9998 0V697H224.801L432.0002 161.0009H413.6001L620.7994 697H769.8006V0H667.9998V578.599L676.5999 577.199L472.4006 59.8H373.1998L168.2005 577.199L176.8006 578.599V0Z" fill="#16161A"/><path transform="translate(4785 0) scale(1 -1)" d="M254.9998 0V270.2001L9.1998 697H125.2008L302.8002 371.8009L484.5997 697H600.2006L356.8007 270.2001V0Z" fill="#16161A"/></g></svg>';
+		echo '<span aria-hidden="true" style="width:1px;height:11px;background:#dbdbdb;flex-shrink:0;"></span>';
+		echo '<span style="color:#6e6e6e;">' . esc_html__( 'Custom Types', 'alkamy-custom-types' ) . '</span>';
 		echo '</div>';
+		echo '<div style="display:inline-flex;align-items:center;justify-content:flex-end;gap:6px;margin-left:auto;white-space:nowrap;">';
+		echo '<a href="' . esc_url( 'https://github.com/danielk-am/alkamy-custom-types#readme' ) . '" target="_blank" rel="noopener noreferrer" style="color:#6e6e6e;text-decoration:none;">' . esc_html__( 'Help', 'alkamy-custom-types' ) . '</a>';
+		echo '<span aria-hidden="true" style="color:#a1a1aa;">&middot;</span>';
+		echo '<a href="' . esc_url( 'https://github.com/danielk-am/alkamy-custom-types/releases' ) . '" target="_blank" rel="noopener noreferrer" style="color:#6e6e6e;text-decoration:none;">' . esc_html__( 'Changelog', 'alkamy-custom-types' ) . '</a>';
+		echo '<span aria-hidden="true" style="color:#a1a1aa;">&middot;</span>';
+		echo '<span style="font-variant-numeric:tabular-nums;">v' . esc_html( ALKAMY_CUSTOM_TYPES_VERSION ) . '</span>';
+		echo '</div>';
+		echo '</footer>';
 		echo '</div>';
 	}
 
