@@ -392,6 +392,9 @@ final class FieldSanitizer {
 			return $date->format( 'Ymd' );
 		}
 		if ( 'post_object' === $type && ! empty( $field['multiple'] ) ) {
+			if ( $is_empty ) {
+				return array();
+			}
 			$ids = array();
 			if ( ! is_array( $value ) || ! array_is_list( $value ) ) {
 				return new \WP_Error( 'alkamy_invalid_ids', __( 'Select a list of posts.', 'alkamy-custom-types' ), array( 'status' => 400 ) );
@@ -410,6 +413,29 @@ final class FieldSanitizer {
 			case 'message':
 				return new \WP_Error( 'alkamy_layout', __( 'Layout controls cannot store data.', 'alkamy-custom-types' ) );
 			case 'google_map':
+				$is_blank_map = $is_empty || (
+					is_array( $value )
+					&& is_scalar( $value['address'] ?? '' )
+					&& is_scalar( $value['lat'] ?? '' )
+					&& is_scalar( $value['lng'] ?? '' )
+					&& '' === trim( (string) ( $value['address'] ?? '' ) )
+					&& '' === trim( (string) ( $value['lat'] ?? '' ) )
+					&& '' === trim( (string) ( $value['lng'] ?? '' ) )
+				);
+				if ( $is_blank_map ) {
+					if ( ! empty( $field['required'] ) ) {
+						return new \WP_Error(
+							'alkamy_field_required',
+							sprintf(
+								/* translators: %s: field label */
+								__( 'Field "%s" is required.', 'alkamy-custom-types' ),
+								$label
+							),
+							array( 'status' => 400 )
+						);
+					}
+					return '';
+				}
 				if ( ! is_array( $value ) || ! is_numeric( $value['lat'] ?? null ) || ! is_numeric( $value['lng'] ?? null ) || abs( (float) $value['lat'] ) > 90 || abs( (float) $value['lng'] ) > 180 ) {
 					return new \WP_Error( 'alkamy_coordinates', __( 'Enter valid latitude and longitude.', 'alkamy-custom-types' ) );
 				}
@@ -541,6 +567,9 @@ final class FieldSanitizer {
 					if ( in_array( $sub['type'], array( 'tab', 'message' ), true ) ) {
 						continue;
 					}
+					if ( ! $this->evaluate_conditional_logic( $sub, $arr ) ) {
+						continue;
+					}
 					$sub_name = (string) $sub['name'];
 					$res      = $this->sanitize_value( $sub, $arr[ $sub_name ] ?? '' );
 					if ( is_wp_error( $res ) ) {
@@ -565,6 +594,9 @@ final class FieldSanitizer {
 					}
 					foreach ( $sub_fields as $sub ) {
 						if ( in_array( $sub['type'], array( 'tab', 'message' ), true ) ) {
+							continue;
+						}
+						if ( ! $this->evaluate_conditional_logic( $sub, $row ) ) {
 							continue;
 						}
 						$sub_name = (string) $sub['name'];

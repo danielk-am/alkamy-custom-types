@@ -863,7 +863,7 @@ final class TypeRegistrar {
 					'lat'     => __( 'Latitude', 'alkamy-custom-types' ),
 					'lng'     => __( 'Longitude', 'alkamy-custom-types' ),
 				) as $part => $caption ) {
-					echo '<label>' . esc_html( $label . ' — ' . $caption ) . '<input class="widefat" name="alkamy_fields[' . esc_attr( $name ) . '][' . esc_attr( $part ) . ']" value="' . esc_attr( (string) ( $val[ $part ] ?? '' ) ) . '"></label>';
+					echo '<label>' . esc_html( $label . ' — ' . $caption ) . '<input class="widefat" name="alkamy_fields[' . esc_attr( $name ) . '][' . esc_attr( $part ) . ']" value="' . esc_attr( is_array( $val ) ? (string) ( $val[ $part ] ?? '' ) : '' ) . '"></label>';
 				}
 				continue;
 			}

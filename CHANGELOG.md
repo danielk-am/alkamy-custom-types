@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.3.3
+
+* Move WooCommerce product-scoped field groups into Product data -> tabs when WooCommerce is active, keeping standalone classic metaboxes on non-product post types with full save parity.
+
+## 2.3.2
+
+* Update WPDS and classic metabox footers to show the Alkamy wordmark and plugin name on the left with right-aligned Help and Changelog GitHub links beside the version number.
+
 ## 2.3.1
 
 * Allow dedicated classic editors to own selected fields on both display and save.
