@@ -33,6 +33,9 @@ function CustomFieldsPanel() {
 				>
 					<div style={ { display: 'grid', gap: '12px' } }>
 						{ ( group.fields ?? [] ).map( ( field ) => {
+							if ( field.show_in_rest === false || [ 'google_map', 'tab', 'message' ].includes( field.type ) ) {
+								return null;
+							}
 							const val = meta?.[ field.name ] ?? field.default_value ?? '';
 							if ( field.type === 'toggle' ) {
 								return (

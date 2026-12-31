@@ -298,3 +298,9 @@ if ( ! function_exists( 'wp_salt' ) ) {
 		return 'test-salt-' . $scheme;
 	}
 }
+
+if ( ! function_exists( 'esc_html__' ) ) {
+	function esc_html__( string $text, string $domain = 'default' ): string {
+		return htmlspecialchars( $text );
+	}
+}

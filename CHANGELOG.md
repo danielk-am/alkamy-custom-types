@@ -1,5 +1,33 @@
 # Changelog
 
+## 2.3.3
+
+* Move WooCommerce product-scoped field groups into Product data -> tabs when WooCommerce is active, keeping standalone classic metaboxes on non-product post types with full save parity.
+
+## 2.3.2
+
+* Update WPDS and classic metabox footers to show the Alkamy wordmark and plugin name on the left with right-aligned Help and Changelog GitHub links beside the version number.
+
+## 2.3.1
+
+* Allow dedicated classic editors to own selected fields on both display and save.
+
+## 2.3.0
+
+* Preserve multi-post selections, dates, map attributes and internal list links. Support reviewed settings routes without modifying the original options.
+
+## 2.2.1
+
+* Preserve flattened group and repeater metadata when editing nested post fields.
+
+## 2.2.0
+
+* Add a read-only PHP reader for historical field values and nested options.
+
+## 2.1.0
+
+* Import SCF settings pages, layout controls, map coordinates and sibling conditions with review safeguards.
+
 ## 2.0.0 — 2026-12-28
 
 - **Breaking architectural change:** Decoupled the embedded Forms module (`FormService`, `FormRenderer`, `FormsScreen`, `FormEditorScreen`, `blocks/custom-form`, frontend form bundle, and `/forms` & `/entries` REST routes) into the standalone **Alkamy Forms** plugin so `[alkamy_form]`, `alkamy/form`, and `alkamy/custom-form` have zero collisions.

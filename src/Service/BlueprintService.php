@@ -204,6 +204,28 @@ final class BlueprintService {
 			}
 			$key = (string) ( $item['key'] ?? '' );
 
+			if ( str_starts_with( $key, 'ui_options_page_' ) || isset( $item['menu_slug'], $item['page_title'] ) ) {
+				$slug = sanitize_key( (string) ( $item['menu_slug'] ?? '' ) );
+				if ( '' === $slug || strlen( $slug ) > 64 ) {
+					return new \WP_Error( 'alkamy_options_slug', __( 'A settings page needs a valid menu slug.', 'alkamy-custom-types' ), array( 'status' => 400 ) );
+				}
+				if ( null !== $this->repository->find_by_slug( 'options_pages', $slug ) ) {
+					return new \WP_Error( 'alkamy_existing_page', __( 'This settings page already exists. The existing page and values have been retained.', 'alkamy-custom-types' ), array( 'status' => 409 ) );
+				}
+				// Only a reviewed server-side route may delegate settings to post editors.
+				$delegate = 'edit_posts' === ( $item['capability'] ?? '' ) && true === apply_filters( 'alkamy_types_allow_post_editors', false, $slug );
+				// Omit values on purpose. Schema imports must never reset saved settings.
+				$blueprint['options_pages'][] = array(
+					'slug'        => $slug,
+					'page_title'  => sanitize_text_field( (string) ( $item['page_title'] ?? $item['title'] ?? $slug ) ),
+					'menu_title'  => sanitize_text_field( (string) ( $item['menu_title'] ?? $item['title'] ?? $slug ) ),
+					'parent_slug' => $delegate ? 'edit.php' : 'alkamy-custom-types',
+					'capability'  => $delegate ? 'edit_posts' : 'manage_options',
+					'status'      => 'paused',
+				);
+				continue;
+			}
+
 			if ( 0 === strpos( $key, 'post_type_' ) || isset( $item['post_type'] ) ) {
 				$slug = sanitize_key( (string) ( $item['post_type'] ?? $item['key'] ?? '' ) );
 				if ( '' !== $slug ) {
@@ -256,6 +278,9 @@ final class BlueprintService {
 						if ( ! is_array( $or_group ) ) {
 							continue;
 						}
+						if ( count( $or_group ) > 1 ) {
+							return new \WP_Error( 'alkamy_location_and', __( 'Review combined location conditions before import.', 'alkamy-custom-types' ), array( 'status' => 400 ) );
+						}
 						foreach ( $or_group as $r ) {
 							if ( ! is_array( $r ) || empty( $r['param'] ) ) {
 								continue;
@@ -263,38 +288,88 @@ final class BlueprintService {
 							$rules[] = array(
 								'param'    => sanitize_key( (string) $r['param'] ),
 								'operator' => ( '!=' === ( $r['operator'] ?? '' ) ) ? '!=' : '==',
-								'value'    => sanitize_key( (string) ( $r['value'] ?? '' ) ),
+								'value'    => 'post_category' === $r['param'] ? sanitize_text_field( (string) ( $r['value'] ?? '' ) ) : sanitize_key( (string) ( $r['value'] ?? '' ) ),
 							);
 						}
 					}
 				}
 
-				$mapped_fields = array();
-				if ( ! empty( $item['fields'] ) && is_array( $item['fields'] ) ) {
-					foreach ( $item['fields'] as $f ) {
-						if ( ! is_array( $f ) ) {
-							continue;
-						}
-						$mapped_fields[] = $this->map_acf_field( $f );
-					}
+				if ( null !== $this->repository->find_by_slug( 'field_groups', substr( $slug, 0, 64 ) ) ) {
+					return new \WP_Error( 'alkamy_existing_group', __( 'This group already exists. Review it before replacing the definition.', 'alkamy-custom-types' ), array( 'status' => 409 ) );
+				}
+				try {
+					$mapped_fields = $this->map_siblings( (array) ( $item['fields'] ?? array() ) );
+				} catch ( \InvalidArgumentException $error ) {
+					return new \WP_Error( 'alkamy_field_review', $error->getMessage(), array( 'status' => 400 ) );
 				}
 
 				$blueprint['field_groups'][] = array(
 					'slug'           => substr( $slug, 0, 64 ),
 					'title'          => $title,
 					'description'    => sanitize_textarea_field( (string) ( $item['description'] ?? '' ) ),
-					'status'         => empty( $item['active'] ) && array_key_exists( 'active', $item ) ? 'paused' : 'active',
+					'status'         => 'paused',
 					'location_rules' => $rules,
 					'fields'         => $mapped_fields,
 				);
 			}
 		}
 
-		if ( empty( $blueprint['post_types'] ) && empty( $blueprint['taxonomies'] ) && empty( $blueprint['field_groups'] ) ) {
+		if ( empty( $blueprint['options_pages'] ) && empty( $blueprint['post_types'] ) && empty( $blueprint['taxonomies'] ) && empty( $blueprint['field_groups'] ) ) {
 			return new \WP_Error( 'alkamy_invalid_acf_json', __( 'No recognizable ACF/SCF post types, taxonomies, or field groups were found in this JSON.', 'alkamy-custom-types' ), array( 'status' => 400 ) );
 		}
 
 		return $this->import_blueprint( $blueprint );
+	}
+
+	/**
+	 * Resolve SCF sibling keys before normalisation, including forward references.
+	 *
+	 * @param array<mixed> $fields Sibling definitions.
+	 * @return array<int,array<string,mixed>>
+	 * @throws \InvalidArgumentException On a lossy conversion.
+	 */
+	private function map_siblings( array $fields ): array {
+		$names     = array_column( $fields, 'name', 'key' );
+		$operators = array(
+			'=='         => 'equals',
+			'!='         => 'not_equals',
+			'>'          => 'gt',
+			'<'          => 'lt',
+			'==empty'    => 'empty',
+			'!=empty'    => 'not_empty',
+			'==contains' => 'contains',
+		);
+		$mapped    = array();
+		foreach ( $fields as $field ) {
+			if ( ! is_array( $field ) ) {
+				throw new \InvalidArgumentException( esc_html__( 'Invalid field definition.', 'alkamy-custom-types' ) );
+			}
+			$row = $this->map_acf_field( $field );
+			if ( ! in_array( $row['type'], array_column( FieldSanitizer::field_types(), 'type' ), true ) ) {
+				throw new \InvalidArgumentException( esc_html__( 'Unsupported field type. Review the source group.', 'alkamy-custom-types' ) );
+			}
+			$groups = empty( $field['conditional_logic'] ) ? array() : $field['conditional_logic'];
+			if ( ! is_array( $groups ) || count( $groups ) > 1 ) {
+				throw new \InvalidArgumentException( esc_html__( 'Review alternative condition groups before importing.', 'alkamy-custom-types' ) );
+			}
+			foreach ( (array) ( $groups[0] ?? array() ) as $rule ) {
+				$name     = $names[ $rule['field'] ?? '' ] ?? '';
+				$operator = $operators[ $rule['operator'] ?? '' ] ?? '';
+				if ( ! $name || ! $operator ) {
+					throw new \InvalidArgumentException( esc_html__( 'Unresolved field condition.', 'alkamy-custom-types' ) );
+				}
+				$row['conditional_logic'][] = array(
+					'field'    => $name,
+					'operator' => $operator,
+					'value'    => $rule['value'] ?? '',
+				);
+			}
+			$mapped[] = $row;
+		}
+		if ( count( $this->sanitizer->normalize_field_definitions( $mapped ) ) !== count( $fields ) ) {
+			throw new \InvalidArgumentException( esc_html__( 'Review missing or duplicate field names.', 'alkamy-custom-types' ) );
+		}
+		return $mapped;
 	}
 
 	/**
@@ -320,30 +395,34 @@ final class BlueprintService {
 			$type = 'multi_select';
 		}
 
-		$sub_fields = array();
-		if ( ! empty( $f['sub_fields'] ) && is_array( $f['sub_fields'] ) ) {
-			foreach ( $f['sub_fields'] as $sf ) {
-				if ( is_array( $sf ) ) {
-					$sub_fields[] = $this->map_acf_field( $sf );
-				}
-			}
+		$list_type = '';
+		if ( 'message' === $type && preg_match( '~href="edit[.]php[?]post_type=([a-z0-9_-]{1,20})"~', (string) ( $f['message'] ?? '' ), $match ) ) {
+			$list_type = $match[1];
 		}
-
+		$sub_fields = $this->map_siblings( (array) ( $f['sub_fields'] ?? array() ) );
+		$layout     = in_array( $type, array( 'tab', 'message' ), true );
 		return array(
-			'key'               => sanitize_key( (string) ( $f['key'] ?? '' ) ),
-			'name'              => sanitize_key( (string) ( $f['name'] ?? '' ) ),
-			'label'             => sanitize_text_field( (string) ( $f['label'] ?? '' ) ),
-			'type'              => $type,
-			'instructions'      => sanitize_text_field( (string) ( $f['instructions'] ?? '' ) ),
-			'placeholder'       => sanitize_text_field( (string) ( $f['placeholder'] ?? '' ) ),
-			'default_value'     => is_scalar( $f['default_value'] ?? null ) ? (string) $f['default_value'] : '',
-			'required'          => ! empty( $f['required'] ),
-			'allow_in_bindings' => ! empty( $f['allow_in_bindings'] ),
-			'choices'           => is_array( $f['choices'] ?? null ) ? $f['choices'] : array(),
-			'min'               => $f['min'] ?? null,
-			'max'               => $f['max'] ?? null,
-			'maxlength'         => $f['maxlength'] ?? null,
-			'sub_fields'        => $sub_fields,
+			'key'                  => sanitize_key( (string) ( $f['key'] ?? '' ) ),
+			'name'                 => sanitize_key( (string) ( $layout ? ( $f['key'] ?? '' ) : ( $f['name'] ?? '' ) ) ),
+			'list_post_type'       => $list_type,
+			'multiple'             => 'post_object' === $type && ! empty( $f['multiple'] ),
+			'compact_date'         => 'date_picker' === $acf_type,
+			'message'              => sanitize_textarea_field( (string) ( $f['message'] ?? '' ) ),
+			'return_format'        => sanitize_text_field( (string) ( $f['return_format'] ?? '' ) ),
+			'show_in_rest'         => false,
+			'label'                => sanitize_text_field( (string) ( $f['label'] ?? '' ) ),
+			'type'                 => $type,
+			'instructions'         => sanitize_text_field( (string) ( $f['instructions'] ?? '' ) ),
+			'placeholder'          => sanitize_text_field( (string) ( $f['placeholder'] ?? '' ) ),
+			'default_value'        => is_scalar( $f['default_value'] ?? null ) ? (string) $f['default_value'] : '',
+			'required'             => ! empty( $f['required'] ),
+			'allow_in_bindings'    => ! empty( $f['allow_in_bindings'] ),
+			'preserve_choice_keys' => true,
+			'choices'              => is_array( $f['choices'] ?? null ) ? $f['choices'] : array(),
+			'min'                  => $f['min'] ?? null,
+			'max'                  => $f['max'] ?? null,
+			'maxlength'            => $f['maxlength'] ?? null,
+			'sub_fields'           => $sub_fields,
 		);
 	}
 

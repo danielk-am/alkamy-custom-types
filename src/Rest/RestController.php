@@ -371,7 +371,10 @@ final class RestController extends WP_REST_Controller {
 		}
 		$slug = sanitize_key( (string) $request->get_param( 'slug' ) );
 		$page = $this->repository->find_by_slug( 'options_pages', $slug );
-		$cap  = ( is_array( $page ) && ! empty( $page['capability'] ) ) ? sanitize_key( (string) $page['capability'] ) : 'manage_options';
+		if ( 'active' !== ( $page['status'] ?? '' ) ) {
+			return new WP_Error( 'alkamy_page_inactive', __( 'This settings page is not active.', 'alkamy-custom-types' ), array( 'status' => 404 ) );
+		}
+		$cap = ( is_array( $page ) && ! empty( $page['capability'] ) ) ? sanitize_key( (string) $page['capability'] ) : 'manage_options';
 		if ( ! current_user_can( $cap ) && ! current_user_can( Capabilities::MANAGE ) ) {
 			return new WP_Error( 'rest_forbidden', __( 'You do not have permission to manage this options page.', 'alkamy-custom-types' ), array( 'status' => 403 ) );
 		}
@@ -605,10 +608,17 @@ final class RestController extends WP_REST_Controller {
 		if ( null === $page ) {
 			return new WP_Error( 'alkamy_options_not_found', __( 'Options page not found.', 'alkamy-custom-types' ), array( 'status' => 404 ) );
 		}
+		$fields = $this->registrar->get_fields_for_target( 'options_page', $slug );
+		foreach ( $fields as $index => $field ) {
+			$type = get_post_type_object( $field['list_post_type'] ?? '' );
+			if ( 'message' === $field['type'] && $type && $type->show_ui && current_user_can( $type->cap->edit_posts ) ) {
+				$fields[ $index ]['list_url'] = admin_url( 'edit.php?post_type=' . sanitize_key( $type->name ) );
+			}
+		}
 		return new WP_REST_Response(
 			array(
 				'page'   => $page,
-				'fields' => $this->registrar->get_fields_for_target( 'options_page', $slug ),
+				'fields' => $fields,
 				'values' => is_array( $page['values'] ?? null ) ? $page['values'] : array(),
 			),
 			200
@@ -635,7 +645,7 @@ final class RestController extends WP_REST_Controller {
 
 		foreach ( $fields as $field ) {
 			$name = (string) $field['name'];
-			if ( ! array_key_exists( $name, $incoming ) ) {
+			if ( in_array( $field['type'], array( 'tab', 'message' ), true ) || ! $this->sanitizer->evaluate_conditional_logic( $field, $incoming + $clean ) || ! array_key_exists( $name, $incoming ) ) {
 				continue;
 			}
 			$sanitized = $this->sanitizer->sanitize_value( $field, $incoming[ $name ] );

@@ -219,6 +219,24 @@ final class FieldSanitizer {
 				'bindable' => false,
 			),
 			array(
+				'type'     => 'tab',
+				'label'    => 'Section heading',
+				'category' => 'Layout',
+				'bindable' => false,
+			),
+			array(
+				'type'     => 'message',
+				'label'    => 'Instructions',
+				'category' => 'Layout',
+				'bindable' => false,
+			),
+			array(
+				'type'     => 'google_map',
+				'label'    => 'Map coordinates',
+				'category' => 'Content',
+				'bindable' => false,
+			),
+			array(
 				'type'     => 'flexible_content',
 				'label'    => 'Flexible Content',
 				'category' => 'Layout',
@@ -276,7 +294,7 @@ final class FieldSanitizer {
 			$choices = array();
 			if ( ! empty( $raw['choices'] ) && is_array( $raw['choices'] ) ) {
 				foreach ( $raw['choices'] as $k => $v ) {
-					$ck = sanitize_text_field( is_int( $k ) ? (string) $v : (string) $k );
+					$ck = sanitize_text_field( is_int( $k ) && empty( $raw['preserve_choice_keys'] ) ? (string) $v : (string) $k );
 					$cv = sanitize_text_field( (string) $v );
 					if ( '' !== $ck ) {
 						$choices[ $ck ] = '' !== $cv ? $cv : $ck;
@@ -304,26 +322,32 @@ final class FieldSanitizer {
 			}
 
 			$out[] = array(
-				'key'               => $key,
-				'name'              => $name,
-				'label'             => sanitize_text_field( (string) ( $raw['label'] ?? ucwords( str_replace( '_', ' ', $name ) ) ) ),
-				'type'              => $type,
-				'instructions'      => sanitize_text_field( (string) ( $raw['instructions'] ?? '' ) ),
-				'placeholder'       => sanitize_text_field( (string) ( $raw['placeholder'] ?? '' ) ),
-				'default_value'     => is_scalar( $raw['default_value'] ?? null ) ? sanitize_text_field( (string) $raw['default_value'] ) : '',
-				'required'          => ! empty( $raw['required'] ),
-				'show_in_rest'      => array_key_exists( 'show_in_rest', $raw ) ? (bool) $raw['show_in_rest'] : true,
-				'allow_in_bindings' => ! empty( $raw['allow_in_bindings'] ) && in_array( $type, self::BINDABLE_TYPES, true ),
-				'show_in_dataview'  => array_key_exists( 'show_in_dataview', $raw ) ? (bool) $raw['show_in_dataview'] : in_array( $type, self::BINDABLE_TYPES, true ),
-				'bidirectional'     => ! empty( $raw['bidirectional'] ) && 'relationship' === $type,
-				'target_post_type'  => sanitize_key( (string) ( $raw['target_post_type'] ?? 'post' ) ),
-				'target_taxonomy'   => sanitize_key( (string) ( $raw['target_taxonomy'] ?? 'category' ) ),
-				'min'               => isset( $raw['min'] ) && '' !== (string) $raw['min'] ? (float) $raw['min'] : null,
-				'max'               => isset( $raw['max'] ) && '' !== (string) $raw['max'] ? (float) $raw['max'] : null,
-				'maxlength'         => isset( $raw['maxlength'] ) && '' !== (string) $raw['maxlength'] ? (int) $raw['maxlength'] : null,
-				'choices'           => $choices,
-				'sub_fields'        => $sub_fields,
-				'conditional_logic' => $conditional,
+				'key'                  => $key,
+				'name'                 => $name,
+				'label'                => sanitize_text_field( (string) ( $raw['label'] ?? ucwords( str_replace( '_', ' ', $name ) ) ) ),
+				'type'                 => $type,
+				'instructions'         => sanitize_text_field( (string) ( $raw['instructions'] ?? '' ) ),
+				'placeholder'          => sanitize_text_field( (string) ( $raw['placeholder'] ?? '' ) ),
+				'default_value'        => is_scalar( $raw['default_value'] ?? null ) ? sanitize_text_field( (string) $raw['default_value'] ) : '',
+				'required'             => ! empty( $raw['required'] ),
+				'show_in_rest'         => array_key_exists( 'show_in_rest', $raw ) ? (bool) $raw['show_in_rest'] : true,
+				'allow_in_bindings'    => ! empty( $raw['allow_in_bindings'] ) && in_array( $type, self::BINDABLE_TYPES, true ),
+				'show_in_dataview'     => array_key_exists( 'show_in_dataview', $raw ) ? (bool) $raw['show_in_dataview'] : in_array( $type, self::BINDABLE_TYPES, true ),
+				'bidirectional'        => ! empty( $raw['bidirectional'] ) && 'relationship' === $type,
+				'target_post_type'     => sanitize_key( (string) ( $raw['target_post_type'] ?? 'post' ) ),
+				'target_taxonomy'      => sanitize_key( (string) ( $raw['target_taxonomy'] ?? 'category' ) ),
+				'min'                  => isset( $raw['min'] ) && '' !== (string) $raw['min'] ? (float) $raw['min'] : null,
+				'max'                  => isset( $raw['max'] ) && '' !== (string) $raw['max'] ? (float) $raw['max'] : null,
+				'maxlength'            => isset( $raw['maxlength'] ) && '' !== (string) $raw['maxlength'] ? (int) $raw['maxlength'] : null,
+				'choices'              => $choices,
+				'preserve_choice_keys' => ! empty( $raw['preserve_choice_keys'] ),
+				'sub_fields'           => $sub_fields,
+				'conditional_logic'    => $conditional,
+				'list_post_type'       => sanitize_key( (string) ( $raw['list_post_type'] ?? '' ) ),
+				'multiple'             => 'post_object' === $type && ! empty( $raw['multiple'] ),
+				'compact_date'         => 'date' === $type && ! empty( $raw['compact_date'] ),
+				'message'              => sanitize_textarea_field( (string) ( $raw['message'] ?? '' ) ),
+				'return_format'        => sanitize_text_field( (string) ( $raw['return_format'] ?? '' ) ),
 			);
 		}
 
@@ -358,7 +382,68 @@ final class FieldSanitizer {
 			);
 		}
 
+		if ( 'date' === $type && ! empty( $field['compact_date'] ) && ! $is_empty ) {
+			$text   = is_string( $value ) ? $value : '';
+			$format = str_contains( $text, '-' ) ? 'Y-m-d' : 'Ymd';
+			$date   = \DateTimeImmutable::createFromFormat( '!' . $format, $text );
+			if ( ! $date || $date->format( $format ) !== $text ) {
+				return new \WP_Error( 'alkamy_invalid_date', __( 'Enter a valid date.', 'alkamy-custom-types' ), array( 'status' => 400 ) );
+			}
+			return $date->format( 'Ymd' );
+		}
+		if ( 'post_object' === $type && ! empty( $field['multiple'] ) ) {
+			if ( $is_empty ) {
+				return array();
+			}
+			$ids = array();
+			if ( ! is_array( $value ) || ! array_is_list( $value ) ) {
+				return new \WP_Error( 'alkamy_invalid_ids', __( 'Select a list of posts.', 'alkamy-custom-types' ), array( 'status' => 400 ) );
+			}
+			foreach ( $value as $id ) {
+				if ( ! ( is_int( $id ) || is_string( $id ) ) || (string) absint( $id ) !== (string) $id || ! absint( $id ) ) {
+					return new \WP_Error( 'alkamy_invalid_id', __( 'Select valid posts.', 'alkamy-custom-types' ), array( 'status' => 400 ) );
+				}
+				$ids[] = absint( $id );
+			}
+			return $ids;
+		}
+
 		switch ( $type ) {
+			case 'tab':
+			case 'message':
+				return new \WP_Error( 'alkamy_layout', __( 'Layout controls cannot store data.', 'alkamy-custom-types' ) );
+			case 'google_map':
+				$is_blank_map = $is_empty || (
+					is_array( $value )
+					&& is_scalar( $value['address'] ?? '' )
+					&& is_scalar( $value['lat'] ?? '' )
+					&& is_scalar( $value['lng'] ?? '' )
+					&& '' === trim( (string) ( $value['address'] ?? '' ) )
+					&& '' === trim( (string) ( $value['lat'] ?? '' ) )
+					&& '' === trim( (string) ( $value['lng'] ?? '' ) )
+				);
+				if ( $is_blank_map ) {
+					if ( ! empty( $field['required'] ) ) {
+						return new \WP_Error(
+							'alkamy_field_required',
+							sprintf(
+								/* translators: %s: field label */
+								__( 'Field "%s" is required.', 'alkamy-custom-types' ),
+								$label
+							),
+							array( 'status' => 400 )
+						);
+					}
+					return '';
+				}
+				if ( ! is_array( $value ) || ! is_numeric( $value['lat'] ?? null ) || ! is_numeric( $value['lng'] ?? null ) || abs( (float) $value['lat'] ) > 90 || abs( (float) $value['lng'] ) > 180 ) {
+					return new \WP_Error( 'alkamy_coordinates', __( 'Enter valid latitude and longitude.', 'alkamy-custom-types' ) );
+				}
+				return array(
+					'lat'     => (float) $value['lat'],
+					'lng'     => (float) $value['lng'],
+					'address' => sanitize_text_field( (string) ( $value['address'] ?? '' ) ),
+				);
 			case 'textarea':
 			case 'code':
 				$clean = sanitize_textarea_field( (string) $value );
@@ -479,6 +564,12 @@ final class FieldSanitizer {
 				$sub_fields = is_array( $field['sub_fields'] ?? null ) ? $field['sub_fields'] : array();
 				$out        = array();
 				foreach ( $sub_fields as $sub ) {
+					if ( in_array( $sub['type'], array( 'tab', 'message' ), true ) ) {
+						continue;
+					}
+					if ( ! $this->evaluate_conditional_logic( $sub, $arr ) ) {
+						continue;
+					}
 					$sub_name = (string) $sub['name'];
 					$res      = $this->sanitize_value( $sub, $arr[ $sub_name ] ?? '' );
 					if ( is_wp_error( $res ) ) {
@@ -502,6 +593,12 @@ final class FieldSanitizer {
 						$clean_row['_layout'] = sanitize_key( (string) $row['_layout'] );
 					}
 					foreach ( $sub_fields as $sub ) {
+						if ( in_array( $sub['type'], array( 'tab', 'message' ), true ) ) {
+							continue;
+						}
+						if ( ! $this->evaluate_conditional_logic( $sub, $row ) ) {
+							continue;
+						}
 						$sub_name = (string) $sub['name'];
 						if ( ! array_key_exists( $sub_name, $row ) && 'flexible_content' === $type ) {
 							continue;

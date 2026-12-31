@@ -981,6 +981,32 @@ button.alkamy-ct-field-item__summary:focus-visible,
 	color: var(--wpds-color-foreground-content-neutral, #1e1e1e);
 }
 
+.alkamy-ct-footer__meta {
+	display: inline-flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 6px;
+	margin-left: auto;
+	white-space: nowrap;
+}
+
+.alkamy-ct-footer__link,
+#wpbody-content .alkamy-ct-footer__link {
+	color: var(--wpds-color-foreground-content-neutral-weak);
+	text-decoration: none;
+
+	&:hover,
+	&:focus {
+		color: var(--wpds-color-foreground-content-neutral);
+		text-decoration: underline;
+	}
+}
+
+.alkamy-ct-footer__sep {
+	color: #a1a1aa;
+	user-select: none;
+}
+
 .alkamy-ct-footer__version {
 	font-variant-numeric: tabular-nums;
 }

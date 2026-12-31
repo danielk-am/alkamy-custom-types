@@ -4,7 +4,7 @@ Tags: custom-post-types, custom-fields, custom-tables, options-pages, admin-view
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 2.0.0
+Stable tag: 2.3.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -33,10 +33,33 @@ Alkamy Custom Types brings custom post types, taxonomies, custom fields, custom 
 
 == Upgrade Notice ==
 
+= 2.2.0 =
+
+* Add a read-only PHP reader for historical field values and nested options.
+
+= 2.1.0 =
+
+* Import SCF settings pages, layout controls, map coordinates and sibling conditions with review safeguards.
+
 = 2.0.0 =
 Forms have moved to the standalone Alkamy Forms plugin. Existing forms and submissions database tables (`alkamy_types_forms` and `alkamy_types_entries`) are preserved intact for 1-click migration when you install Alkamy Forms.
 
 == Changelog ==
+
+= 2.3.3 =
+* Move WooCommerce product-scoped field groups into Product data -> tabs when WooCommerce is active, keeping standalone classic metaboxes on non-product post types with full save parity.
+
+= 2.3.2 =
+* Update WPDS and classic metabox footers to show the Alkamy wordmark and plugin name on the left with right-aligned Help and Changelog GitHub links beside the version number.
+
+= 2.3.1 =
+* Allow dedicated classic editors to own selected fields on both display and save.
+
+= 2.3.0 =
+* Preserve multi-post selections, dates, map attributes and internal list links. Support reviewed settings routes without modifying the original options.
+
+= 2.2.1 =
+* Preserve flattened group and repeater metadata when editing nested post fields.
 
 = 2.0.0 - 2026-12-28 =
 * **Breaking architectural change:** Decoupled the embedded Forms module (Forms UI, Visual Form Editor, `alkamy/custom-form` block, `[alkamy_form]` shortcode, frontend form bundle, and `/forms` & `/entries` REST endpoints) into the standalone **Alkamy Forms** plugin so both plugins stay focused with zero shortcode or block collisions.

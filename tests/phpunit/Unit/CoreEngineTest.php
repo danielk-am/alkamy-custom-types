@@ -185,6 +185,81 @@ final class CoreEngineTest extends TestCase {
 		$this->assertFalse( $updated['enable_classic_column_bridge'] );
 	}
 
+	public function test_scf_import_preserves_values_and_visibility(): void {
+		$GLOBALS['wpdb'] = $this->create_in_memory_wpdb();
+		$repo            = new SchemaRepository();
+		$sanitizer       = new FieldSanitizer();
+		$service         = new BlueprintService( $repo, new DynamicTableManager( $repo ), $sanitizer );
+		$page            = array(
+			'key'        => 'ui_options_page_demo',
+			'menu_slug'  => 'demo',
+			'page_title' => 'Demo',
+		);
+		$group           = array(
+			'key'    => 'group_demo',
+			'fields' => array(
+				array(
+					'type' => 'tab',
+					'key'  => 'field_section',
+				),
+				array(
+					'type'       => 'group',
+					'name'       => 'settings',
+					'sub_fields' => array(
+						array(
+							'type' => 'true_false',
+							'name' => 'enabled',
+							'key'  => 'field_flag',
+						),
+						array(
+							'type'              => 'image',
+							'name'              => 'image',
+							'return_format'     => 'id',
+							'conditional_logic' => array(
+								array(
+									array(
+										'field'    => 'field_flag',
+										'operator' => '==',
+										'value'    => '1',
+									),
+								),
+							),
+						),
+					),
+				),
+			),
+		);
+		$result          = $service->import_acf_json( array( $page, $group ) );
+		$this->assertSame( 1, $result['options_pages'] );
+		$record = $repo->find_by_slug( 'options_pages', 'demo' );
+		$repo->update( 'options_pages', $record['id'], array( 'values' => array( 'keep' => 42 ) ) );
+		$service->import_acf_json( $page );
+		$this->assertSame( 42, $repo->find_by_slug( 'options_pages', 'demo' )['values']['keep'] );
+		$fields = $repo->find_by_slug( 'field_groups', 'group_demo' )['fields'];
+		$this->assertSame( 'tab', $fields[0]['type'] );
+		$image = $fields[1]['sub_fields'][1];
+		$this->assertSame( 'id', $image['return_format'] );
+		$this->assertFalse( $sanitizer->evaluate_conditional_logic( $image, array( 'enabled' => false ) ) );
+		$this->assertTrue( $sanitizer->evaluate_conditional_logic( $image, array( 'enabled' => true ) ) );
+		$group['key'] = 'group_bad';
+		$group['fields'][0]['type'] = 'unsupported';
+		$this->assertInstanceOf( \WP_Error::class, $service->import_acf_json( $group ) );
+		$this->assertSame( $fields, $repo->find_by_slug( 'field_groups', 'group_demo' )['fields'] );
+		$this->assertInstanceOf(
+			\WP_Error::class,
+			$sanitizer->sanitize_value(
+				array(
+					'type' => 'google_map',
+					'name' => 'map',
+				),
+				array(
+					'lat' => 91,
+					'lng' => 1,
+				)
+			)
+		);
+	}
+
 	public function test_blueprint_export_omits_forms_and_legacy_blueprint_import_ignores_forms_key(): void {
 		$mock_wpdb        = $this->create_in_memory_wpdb();
 		$GLOBALS['wpdb']  = $mock_wpdb;
@@ -422,5 +497,251 @@ final class CoreEngineTest extends TestCase {
 				return 0;
 			}
 		};
+	}
+
+	/** Import preserves ordered selections and compact dates without trusting arbitrary link targets. */
+	public function test_legacy_editor_storage_contracts(): void {
+		$GLOBALS['wpdb'] = $this->create_in_memory_wpdb();
+		$repo            = new SchemaRepository();
+		$san             = new FieldSanitizer();
+		$import          = new BlueprintService( $repo, new DynamicTableManager( $repo ), $san );
+		$import->import_acf_json(
+			array(
+				array(
+					'menu_slug'  => 'example',
+					'page_title' => 'Example',
+					'capability' => 'edit_posts',
+				),
+				array(
+					'key'    => 'group_review',
+					'title'  => 'Review',
+					'fields' => array(
+						array(
+							'type'     => 'post_object',
+							'key'      => 'field_refs',
+							'name'     => 'refs',
+							'multiple' => 1,
+						),
+						array(
+							'type' => 'date_picker',
+							'key'  => 'field_date',
+							'name' => 'day',
+						),
+						array(
+							'type'    => 'message',
+							'key'     => 'field_link',
+							'message' => '<a href="edit.php?post_type=menu_item">Open</a>',
+						),
+						array(
+							'type'    => 'message',
+							'key'     => 'field_bad',
+							'message' => '<a href="https://example.invalid">Open</a>',
+						),
+					),
+				),
+			)
+		);
+		$fields = $repo->find_by_slug( 'field_groups', 'group_review' )['fields'];
+		$this->assertSame( 'manage_options', $repo->find_by_slug( 'options_pages', 'example' )['capability'] );
+		$this->assertSame( array( 15, 12 ), $san->sanitize_value( $fields[0], array( '15', '12' ) ) );
+		$this->assertInstanceOf( \WP_Error::class, $san->sanitize_value( $fields[0], '15,12' ) );
+		$this->assertInstanceOf( \WP_Error::class, $san->sanitize_value( $fields[0], array( '-1' ) ) );
+		$this->assertSame( '20270403', $san->sanitize_value( $fields[1], '2027-04-03' ) );
+		$this->assertSame( '20270403', $san->sanitize_value( $fields[1], '20270403' ) );
+		$this->assertInstanceOf( \WP_Error::class, $san->sanitize_value( $fields[1], '2027-02-29' ) );
+		$this->assertSame( 'menu_item', $fields[2]['list_post_type'] );
+		$this->assertSame( '', $fields[3]['list_post_type'] );
+	}
+
+	/** Optional multi-post fields return an empty list when empty inside groups or repeaters, while required ones fail. */
+	public function test_multi_post_object_empty_and_required_contracts_in_nested_containers(): void {
+		$sanitizer  = new FieldSanitizer();
+		$multi_post = array(
+			'type'     => 'post_object',
+			'name'     => 'related_items',
+			'label'    => 'Related Items',
+			'multiple' => true,
+			'required' => false,
+		);
+
+		$this->assertSame( array(), $sanitizer->sanitize_value( $multi_post, '' ) );
+		$this->assertSame( array(), $sanitizer->sanitize_value( $multi_post, array() ) );
+
+		$group = array(
+			'type'       => 'group',
+			'name'       => 'featured_block',
+			'sub_fields' => array( $multi_post ),
+		);
+		$this->assertSame(
+			array( 'related_items' => array() ),
+			$sanitizer->sanitize_value( $group, array() )
+		);
+		$this->assertSame(
+			array( 'related_items' => array() ),
+			$sanitizer->sanitize_value( $group, array( 'related_items' => '' ) )
+		);
+
+		$repeater = array(
+			'type'       => 'repeater',
+			'name'       => 'sections',
+			'sub_fields' => array( $multi_post ),
+		);
+		$this->assertSame(
+			array( array( 'related_items' => array() ) ),
+			$sanitizer->sanitize_value( $repeater, array( array( 'related_items' => '' ) ) )
+		);
+
+		$required_multi             = $multi_post;
+		$required_multi['required'] = true;
+		$err                        = $sanitizer->sanitize_value( $required_multi, '' );
+		$this->assertInstanceOf( \WP_Error::class, $err );
+		$this->assertSame( 'alkamy_field_required', $err->get_error_code() );
+	}
+
+	/** Optional google_map clears cleanly from empty or blank form inputs while required google_map enforces alkamy_field_required. */
+	public function test_google_map_empty_blank_and_required_contracts(): void {
+		$sanitizer    = new FieldSanitizer();
+		$optional_map = array(
+			'type'     => 'google_map',
+			'name'     => 'venue_map',
+			'label'    => 'Venue Map',
+			'required' => false,
+		);
+		$blank_form   = array(
+			'address' => '',
+			'lat'     => '',
+			'lng'     => '',
+		);
+
+		$this->assertSame( '', $sanitizer->sanitize_value( $optional_map, '' ) );
+		$this->assertSame( '', $sanitizer->sanitize_value( $optional_map, array() ) );
+		$this->assertSame( '', $sanitizer->sanitize_value( $optional_map, $blank_form ) );
+
+		$nested_group = array(
+			'type'       => 'group',
+			'name'       => 'venue',
+			'sub_fields' => array( $optional_map ),
+		);
+		$this->assertSame(
+			array( 'venue_map' => '' ),
+			$sanitizer->sanitize_value( $nested_group, array() )
+		);
+
+		$required_map             = $optional_map;
+		$required_map['required'] = true;
+		$blank_err                = $sanitizer->sanitize_value( $required_map, $blank_form );
+		$this->assertInstanceOf( \WP_Error::class, $blank_err );
+		$this->assertSame( 'alkamy_field_required', $blank_err->get_error_code() );
+
+		$partial_err = $sanitizer->sanitize_value(
+			$optional_map,
+			array(
+				'address' => '1 Example Street',
+				'lat'     => '',
+				'lng'     => '',
+			)
+		);
+		$this->assertInstanceOf( \WP_Error::class, $partial_err );
+		$this->assertSame( 'alkamy_coordinates', $partial_err->get_error_code() );
+	}
+
+	/** Conditionally hidden required sub-fields are skipped inside groups and repeaters without deadlocking save. */
+	public function test_nested_conditional_logic_skips_hidden_required_subfields(): void {
+		$sanitizer  = new FieldSanitizer();
+		$sub_fields = array(
+			array(
+				'type'     => 'toggle',
+				'name'     => 'has_cta',
+				'label'    => 'Show CTA',
+				'required' => false,
+			),
+			array(
+				'type'              => 'text',
+				'name'              => 'cta_label',
+				'label'             => 'CTA Label',
+				'required'          => true,
+				'conditional_logic' => array(
+					array(
+						'field'    => 'has_cta',
+						'operator' => 'equals',
+						'value'    => '1',
+					),
+				),
+			),
+		);
+
+		$group = array(
+			'type'       => 'group',
+			'name'       => 'hero',
+			'sub_fields' => $sub_fields,
+		);
+		$this->assertSame(
+			array( 'has_cta' => false ),
+			$sanitizer->sanitize_value( $group, array( 'has_cta' => false ) )
+		);
+
+		$group_missing_err = $sanitizer->sanitize_value( $group, array( 'has_cta' => true ) );
+		$this->assertInstanceOf( \WP_Error::class, $group_missing_err );
+		$this->assertSame( 'alkamy_field_required', $group_missing_err->get_error_code() );
+
+		$this->assertSame(
+			array(
+				'has_cta'   => true,
+				'cta_label' => 'Book Now',
+			),
+			$sanitizer->sanitize_value(
+				$group,
+				array(
+					'has_cta'   => true,
+					'cta_label' => 'Book Now',
+				)
+			)
+		);
+
+		$repeater = array(
+			'type'       => 'repeater',
+			'name'       => 'cards',
+			'sub_fields' => $sub_fields,
+		);
+		$this->assertSame(
+			array(
+				array( 'has_cta' => false ),
+				array(
+					'has_cta'   => true,
+					'cta_label' => 'Learn More',
+				),
+			),
+			$sanitizer->sanitize_value(
+				$repeater,
+				array(
+					array( 'has_cta' => '0' ),
+					array(
+						'has_cta'   => '1',
+						'cta_label' => 'Learn More',
+					),
+				)
+			)
+		);
+
+		$repeater_missing_err = $sanitizer->sanitize_value(
+			$repeater,
+			array(
+				array( 'has_cta' => '1' ),
+			)
+		);
+		$this->assertInstanceOf( \WP_Error::class, $repeater_missing_err );
+		$this->assertSame( 'alkamy_field_required', $repeater_missing_err->get_error_code() );
+	}
+
+	/** Product-scoped field groups register compact Product data tab labels cleanly. */
+	public function test_type_registrar_product_tab_label_formatting(): void {
+		$repo      = new SchemaRepository();
+		$registrar = new TypeRegistrar( $repo, new FieldSanitizer(), new RelationService(), new SettingsService() );
+
+		$this->assertSame( 'Ticket listing text', $registrar->format_product_tab_label( 'Products — Ticket listing text' ) );
+		$this->assertSame( 'Ticket listing text', $registrar->format_product_tab_label( 'Products - Ticket listing text' ) );
+		$this->assertSame( 'Booking Details', $registrar->format_product_tab_label( 'Product: Booking Details' ) );
+		$this->assertSame( 'Quantity / Price Suffix', $registrar->format_product_tab_label( 'Quantity / Price Suffix' ) );
+		$this->assertSame( 'Products —', $registrar->format_product_tab_label( 'Products —' ) );
 	}
 }
